@@ -2,6 +2,7 @@
   "name": "pneumatic-palletizer",
   "version": "1.0.0",
   "description": "PLC-controlled pneumatic palletizing cell in Structured Text, with a 3D simulation that runs the same code",
+  "license": "MIT",
   "private": true,
   "type": "module",
   "scripts": {

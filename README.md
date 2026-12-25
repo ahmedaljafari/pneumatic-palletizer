@@ -6,7 +6,7 @@ A PLC program in Structured Text for a pneumatic gantry that stacks boxes on a p
 
 The control program and the machine model are plain `.st` files. CODESYS compiles them, and a small compiler in this repository translates them to JavaScript for the 3D view and the automated tests. There is no second, hand-written copy of the logic.
 
-**Try it:** download [docs/index.html](docs/index.html) and open it in a browser. It is one file, without libraries or a server. Press **Start**, change the recipe, or tick a fault and see how the program reacts.
+**Try it:** [open the simulation in your browser](https://ahmedaljafari.github.io/pneumatic-palletizer/), or download [docs/index.html](docs/index.html). It is one file, without libraries or a server. Press **Start**, change the recipe, or tick a fault and see how the program reacts.
 
 ## What the machine does
 
@@ -166,3 +166,7 @@ pwsh tools/codesys.ps1 link
 ## Source
 
 The idea comes from Stefan Hesse, *99 Examples of Pneumatic Applications*, Blue Digest on Automation, Festo, 2000, Example 51, p. 65. The program, the machine model, the 3D scene and the numbers are not from the book. Stacking in several layers, the return movement of the pallet and the contact switch are additions to the example. This project is not affiliated with Festo.
+
+## License
+
+[MIT](LICENSE)
