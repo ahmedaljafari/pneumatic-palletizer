@@ -8,6 +8,10 @@ The control program and the machine model are plain `.st` files. CODESYS compile
 
 **Try it:** [open the simulation in your browser](https://ahmedaljafari.github.io/pneumatic-palletizer/), or download [docs/index.html](docs/index.html). It is one file, without libraries or a server. Press **Start**, change the recipe, or tick a fault and see how the program reacts.
 
+**Video:** [watch one linked run](https://ahmedaljafari.github.io/pneumatic-palletizer/video.mp4) (69 s, no sound). The circuit was recorded in FluidSIM 6 while it was linked to the PLC program in CODESYS. The 3D view replays the signals logged in the same run.
+
+[![Video: 3D simulation and FluidSIM circuit in the same run](docs/video.jpg)](https://ahmedaljafari.github.io/pneumatic-palletizer/video.mp4)
+
 ## What the machine does
 
 1. The infeed belt collects a row of five boxes against an end stop. A small cylinder holds back the next box.
