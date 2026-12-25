@@ -1,0 +1,872 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pneumatic palletizing cell</title>
+<style>
+:root{--ink:#1d2a30;--mute:#5b6a71;--line:#cfd6da;--panel:#fff;--bg:#e6eaec;--teal:#17687a;--red:#c21f35;--green:#17804a;--amber:#8a5a00}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.45 system-ui,"Segoe UI",sans-serif;color:var(--ink);background:var(--bg);display:grid;grid-template-columns:minmax(0,1fr) 330px;height:100vh}
+#stage{position:relative;min-height:0}
+canvas{width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+canvas:active{cursor:grabbing}
+#stage header{position:absolute;left:20px;top:16px;pointer-events:none;max-width:60%}
+h1{font-size:20px;margin:0;line-height:1.2}
+#stage header p{margin:3px 0 0;color:var(--mute)}
+aside{background:var(--panel);border-left:1px solid var(--line);overflow-y:auto;padding:16px}
+section+section{margin-top:18px}
+h2{font-size:14px;margin:0 0 8px}
+#mode{font-size:22px;font-weight:700;letter-spacing:.02em}
+#mode[data-mode=RUNNING]{color:var(--green)}#mode[data-mode=ALARM]{color:var(--red)}#mode[data-mode=STOPPING]{color:var(--amber)}
+#message{min-height:42px;margin:2px 0 10px;color:var(--mute)}
+.keys{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+button{font:inherit;font-weight:600;padding:9px 6px;border:1px solid var(--line);border-radius:6px;background:#f4f6f7;color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--mute)}
+#start{background:var(--green);border-color:var(--green);color:#fff}
+#estop{grid-column:1/-1;background:var(--red);border-color:var(--red);color:#fff}
+#estop[aria-pressed=true]{background:#fff;color:var(--red)}
+:focus-visible{outline:3px solid #2a9db5;outline-offset:2px}
+.speed button[aria-pressed=true]{background:var(--teal);border-color:var(--teal);color:#fff}
+dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0;font-variant-numeric:tabular-nums}
+dt{color:var(--mute)}dd{margin:0;text-align:right;font-weight:600}
+.recipe{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+label{color:var(--mute)}
+select{font:inherit;width:100%;padding:7px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink);margin-top:3px}
+.faults label{display:flex;gap:8px;align-items:center;color:var(--ink);padding:3px 0;cursor:pointer}
+.faults input{width:16px;height:16px;accent-color:var(--red)}
+.io{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.io ul{list-style:none;margin:0;padding:0;font:12px/1.65 ui-monospace,Consolas,monospace}
+.io li{color:var(--mute);white-space:nowrap}
+.io li::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;border:1px solid #98a5ab}
+.io li.on{color:var(--ink)}.io li.on::before{background:var(--green);border-color:var(--green)}
+@media(max-width:820px){body{display:block;height:auto}#stage{height:56vh;position:sticky;top:0}aside{border-left:0;border-top:1px solid var(--line);position:relative}#stage header p{display:none}}
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="view" tabindex="0" aria-label="3D view of the cell. Drag or use the arrow keys to turn, scroll or plus and minus to zoom."></canvas>
+  <header><h1>Pneumatic palletizing cell</h1><p>Runs the PLC program from plc/src. Drag to turn, scroll to zoom.</p></header>
+</div>
+<aside>
+  <section>
+    <div id="mode">STOPPED</div>
+    <p id="message" role="status"></p>
+    <div class="keys"><button id="start">Start</button><button id="stop">Stop</button><button id="reset">Reset</button><button id="estop" aria-pressed="false">E-STOP</button></div>
+  </section>
+  <section>
+    <h2>Status</h2>
+    <dl><dt>Gantry</dt><dd id="gantry"></dd><dt>Pallet</dt><dd id="pallet"></dd><dt>Row</dt><dd id="row"></dd><dt>Layer</dt><dd id="layer"></dd><dt>Boxes placed</dt><dd id="placed"></dd><dt>Pallets done</dt><dd id="pallets"></dd></dl>
+  </section>
+  <section class="speed"><h2>Simulation speed</h2><div class="keys"><button data-speed="1" aria-pressed="true">1x</button><button data-speed="3" aria-pressed="false">3x</button><button data-speed="10" aria-pressed="false">10x</button></div></section>
+  <section><h2>Recipe for the next pallet</h2>
+    <div class="recipe">
+      <label>Rows<select id="rows"><option>1</option><option>2</option><option>3</option><option>4</option></select></label>
+      <label>Layers<select id="layers"><option>1</option><option>2</option><option>3</option></select></label>
+      <label>Batch<select id="batch"><option value="0">endless</option><option>1</option><option>2</option><option>5</option></select></label>
+    </div>
+  </section>
+  <section class="faults"><h2>Faults</h2>
+    <label><input type="checkbox" data-fault="xFltLeak">Suction cups leak</label>
+    <label><input type="checkbox" data-fault="xFltGantry">Gantry stuck</label>
+    <label><input type="checkbox" data-fault="xFltLift">Lift stuck</label>
+    <label><input type="checkbox" data-fault="xFltPallet">Pallet conveyor jammed</label>
+    <label><input type="checkbox" data-fault="xFltNoBoxes">No boxes</label>
+    <label><input type="checkbox" data-fault="xFltNoPallet">No empty pallets</label>
+  </section>
+  <section><h2>PLC inputs and outputs</h2><div class="io"><ul id="inputs"></ul><ul id="outputs"></ul></div></section>
+</aside>
+<script>
+'use strict';
+(() => {
+const { lex, compile } = (() => {
+// Small Structured Text -> JavaScript compiler for the subset used in plc/src.
+// Anything outside the subset is an error: the simulation must never guess.
+//
+// Supported: VAR_GLOBAL, PROGRAM, FUNCTION_BLOCK, VAR/VAR_INPUT/VAR_OUTPUT [CONSTANT], BOOL INT REAL TIME,
+// one-dimensional arrays, IF, CASE, FOR, TON, R_TRIG and the functions listed in FUNCS.
+
+const SCALAR = new Set(['BOOL', 'INT', 'REAL', 'TIME']);
+const BUILTIN_FB = {
+  TON: { in: { IN: 'BOOL', PT: 'TIME' }, out: { Q: 'BOOL', ET: 'TIME' } },
+  R_TRIG: { in: { CLK: 'BOOL' }, out: { Q: 'BOOL' } },
+};
+// Names that CODESYS reserves and that are easy to use by accident
+const RESERVED = new Set(('DT TOD DATE TIME T D BOOL BYTE WORD DWORD LWORD SINT INT DINT LINT USINT UINT UDINT REAL LREAL STRING ' +
+  'S R LD ST JMP CAL RET AND OR XOR NOT MOD IF THEN ELSE ELSIF CASE OF FOR TO BY DO WHILE REPEAT UNTIL EXIT RETURN TRUE FALSE ' +
+  'MIN MAX LIMIT ABS SQRT SEL MUX TRUNC EXPT TON TOF TP R_TRIG F_TRIG CTU CTD').split(' '));
+const FUNCS = ['MIN', 'MAX', 'LIMIT', 'ABS', 'SQRT', 'INT_TO_REAL'];
+
+// ---------------------------------------------------------------- lexer
+function lex(src, file = '?') {
+  const re = /(\s+|\/\/[^\n]*|\(\*[\s\S]*?\*\))|(T#(?:\d+(?:MS|M|S|H))+)|(\d+\.\d+|\d+(?!\.\d))|([A-Za-z_]\w*)|(:=|<>|<=|>=|=>|\.\.|[-+*\/=<>()[\];:,.])/giy;
+  const out = [];
+  let line = 1;
+  while (re.lastIndex < src.length) {
+    const at = re.lastIndex;
+    const m = re.exec(src);
+    if (!m) throw new Error(`${file}:${line}: unexpected character '${src[at]}'`);
+    if (m[2]) {
+      let ms = 0;
+      for (const [, n, u] of m[2].slice(2).matchAll(/(\d+)(MS|M|S|H)/gi)) ms += n * { MS: 1, S: 1e3, M: 6e4, H: 36e5 }[u.toUpperCase()];
+      out.push({ k: 'time', v: ms, line });
+    } else if (m[3]) out.push({ k: m[3].includes('.') ? 'real' : 'int', v: Number(m[3]), line });
+    else if (m[4]) out.push({ k: 'id', v: m[4], u: m[4].toUpperCase(), line });
+    else if (m[5]) out.push({ k: 'op', v: m[5], u: m[5], line });
+    line += m[0].split('\n').length - 1;
+  }
+  out.push({ k: 'eof', v: 'end of file', u: '<EOF>', line });
+  return out;
+}
+
+// ---------------------------------------------------------------- compiler
+function compile(files) {
+  const globals = new Map(); // NAME -> {name,type,init,constant}
+  const pous = new Map();
+  const units = Object.entries(files).map(([file, src]) => new Parser(lex(src, file), file));
+  // Declarations first, so that the file order does not matter
+  for (const p of units) p.header(globals, pous);
+  for (const pou of pous.values()) for (const v of pou.vars.values()) checkType(v, pous);
+  for (const v of globals.values()) checkType(v, pous);
+  for (const p of units) if (p.pou) p.pou.js = p.body(globals, pous);
+  return link(globals, pous);
+}
+
+function checkType(v, pous) {
+  const t = v.type.of ?? v.type;
+  if (!SCALAR.has(t) && !BUILTIN_FB[t] && !pous.has(t)) throw new Error(`${v.where}: unknown type ${t}`);
+}
+
+class Parser {
+  constructor(tokens, file) { this.t = tokens; this.i = 0; this.file = file; }
+  get c() { return this.t[this.i]; }
+  fail(msg) { throw new Error(`${this.file}:${this.c.line}: ${msg}`); }
+  is(u) { return this.c.u === u; }
+  take(u) { if (this.is(u)) { this.i++; return true; } return false; }
+  need(u) { if (!this.take(u)) this.fail(`expected '${u}', found '${this.c.v}'`); }
+  ident() { if (this.c.k !== 'id') this.fail(`expected a name, found '${this.c.v}'`); return this.t[this.i++]; }
+
+  header(globals, pous) {
+    if (this.take('VAR_GLOBAL')) {
+      this.decls(globals, 'global');
+      if (!this.is('<EOF>')) this.fail('one variable list per file');
+      return;
+    }
+    const kind = this.ident().u;
+    if (kind !== 'PROGRAM' && kind !== 'FUNCTION_BLOCK') this.fail(`unsupported unit ${kind}`);
+    const name = this.ident();
+    this.pou = { kind, name: name.v, vars: new Map() };
+    if (pous.has(name.u)) this.fail(`${name.v} is declared twice`);
+    pous.set(name.u, this.pou);
+    for (;;) {
+      const sec = { VAR: 'local', VAR_INPUT: 'in', VAR_OUTPUT: 'out' }[this.c.u];
+      if (!sec) break;
+      this.i++;
+      this.decls(this.pou.vars, sec);
+    }
+  }
+
+  decls(map, section) {
+    const constant = this.take('CONSTANT');
+    while (!this.take('END_VAR')) {
+      const id = this.ident();
+      const where = `${this.file}:${id.line}`;
+      if (RESERVED.has(id.u)) throw new Error(`${where}: ${id.v} is a reserved word`);
+      if (map.has(id.u)) this.fail(`${id.v} is declared twice`);
+      this.need(':');
+      let type;
+      if (this.take('ARRAY')) {
+        this.need('['); const lo = this.intLit(); this.need('..'); const hi = this.intLit(); this.need(']'); this.need('OF');
+        type = { lo, hi, of: this.ident().u };
+      } else type = this.ident().u;
+      let init;
+      if (this.take(':=')) {
+        if (type.of) {
+          init = []; this.need('[');
+          do init.push(this.literal(type.of)); while (this.take(','));
+          this.need(']');
+          if (init.length !== type.hi - type.lo + 1) this.fail('wrong number of initial values');
+        } else init = this.literal(type);
+      } else if (constant) this.fail('constant without a value');
+      this.need(';');
+      map.set(id.u, { name: id.v, type, init, constant, section, where });
+    }
+  }
+
+  intLit() { if (this.c.k !== 'int') this.fail('expected an integer'); return this.t[this.i++].v; }
+  literal(type) {
+    const neg = this.take('-');
+    const c = this.t[this.i++];
+    if (type === 'BOOL' && (c.u === 'TRUE' || c.u === 'FALSE') && !neg) return c.u === 'TRUE';
+    if (c.k === type.toLowerCase()) return neg ? -c.v : c.v;
+    this.i--; this.fail(`'${c.v}' is not a ${type} literal`);
+  }
+
+  // ---- statements
+  body(globals, pous) {
+    this.g = globals; this.p = pous;
+    const js = this.block([`END_${this.pou.kind}`]);
+    this.i++;
+    if (!this.is('<EOF>')) this.fail('unexpected text after the end of the unit');
+    return js;
+  }
+  block(ends) {
+    let js = '';
+    while (!ends.includes(this.c.u)) {
+      if (this.is('<EOF>')) this.fail(`missing ${ends.join(' / ')}`);
+      js += this.statement();
+    }
+    return js;
+  }
+  bool() { const e = this.expr(); if (e.type !== 'BOOL') this.fail(`expected BOOL, found ${e.type}`); return e.js; }
+  statement() {
+    if (this.take(';')) return '';
+    if (this.take('IF')) {
+      let js = `if(${this.bool()}){`; this.need('THEN');
+      js += this.block(['ELSIF', 'ELSE', 'END_IF']) + '}';
+      while (this.take('ELSIF')) { js += `else if(${this.bool()}){`; this.need('THEN'); js += this.block(['ELSIF', 'ELSE', 'END_IF']) + '}'; }
+      if (this.take('ELSE')) js += `else{${this.block(['END_IF'])}}`;
+      this.need('END_IF'); this.take(';');
+      return js + '\n';
+    }
+    if (this.take('CASE')) {
+      const sel = this.expr(); this.need('OF');
+      if (sel.type !== 'INT') this.fail('CASE needs an INT');
+      let js = `switch(${sel.js}){`;
+      while (!this.is('END_CASE') && !this.is('ELSE')) {
+        do {
+          const e = this.primary();
+          if (e.type !== 'INT' || !e.constant) this.fail('CASE label must be an INT constant');
+          js += `case ${e.js}:`;
+        } while (this.take(','));
+        this.need(':');
+        js += `{${this.caseBody()}break;}`;
+      }
+      if (this.take('ELSE')) js += `default:{${this.block(['END_CASE'])}}`;
+      this.need('END_CASE'); this.take(';');
+      return js + '}\n';
+    }
+    if (this.take('FOR')) {
+      const v = this.lvalue(); this.need(':=');
+      const a = this.expr(); this.need('TO'); const b = this.expr();
+      if (v.type !== 'INT' || a.type !== 'INT' || b.type !== 'INT') this.fail('FOR needs INT');
+      this.need('DO');
+      const js = `for(${v.js}=${a.js};${v.js}<=${b.js};${v.js}++){${this.block(['END_FOR'])}}`;
+      this.need('END_FOR'); this.take(';');
+      return js + '\n';
+    }
+    // call or assignment
+    const id = this.c;
+    if (id.k !== 'id') this.fail(`unexpected '${id.v}'`);
+    if (['WHILE', 'REPEAT', 'RETURN', 'EXIT', 'CONTINUE'].includes(id.u)) this.fail(`unsupported statement ${id.v}`);
+    if (this.t[this.i + 1].u === '(') return this.call();
+    const l = this.lvalue(); this.need(':=');
+    const e = this.expr(); this.need(';');
+    if (l.type.of) {
+      if (!e.type.of || e.type.of !== l.type.of || e.type.lo !== l.type.lo || e.type.hi !== l.type.hi) this.fail('array types differ');
+      return `${l.js}=${e.js}.slice();\n`;
+    }
+    return `${l.js}=${this.convert(e, l.type)};\n`;
+  }
+  caseBody() {
+    let js = '';
+    for (;;) {
+      if (this.is('END_CASE') || this.is('ELSE')) return js;
+      // A label list looks like: name {, name} :
+      let j = this.i;
+      while (['id', 'int'].includes(this.t[j].k) && this.t[j + 1].u === ',') j += 2;
+      if (['id', 'int'].includes(this.t[j].k) && this.t[j + 1].u === ':') return js;
+      js += this.statement();
+    }
+  }
+  call() {
+    const id = this.ident(); this.need('(');
+    const v = this.pou.vars.get(id.u);
+    let target, type;
+    if (v) { target = `s.${id.u}`; type = v.type; }
+    else if (this.p.get(id.u)?.kind === 'PROGRAM') { target = `R.programs.${id.u}`; type = id.u; }
+    else this.fail(`${id.v} cannot be called`);
+    const inputs = BUILTIN_FB[type]?.in ?? Object.fromEntries([...(this.p.get(type)?.vars ?? [])].filter(([, x]) => x.section === 'in').map(([k, x]) => [k, x.type]));
+    let js = '';
+    while (!this.take(')')) {
+      const n = this.ident(); this.need(':=');
+      if (!inputs[n.u]) this.fail(`${id.v} has no input ${n.v}`);
+      js += `${target}.${n.u}=${this.convert(this.expr(), inputs[n.u])};`;
+      if (!this.is(')')) this.need(',');
+    }
+    this.need(';');
+    return `${js}R.run.${type}(${target});\n`;
+  }
+
+  // ---- expressions: {js, type, constant?}
+  convert(e, type) {
+    if (e.type === type || (type === 'REAL' && e.type === 'INT')) return e.js;
+    this.fail(`cannot assign ${e.type.of ? 'ARRAY' : e.type} to ${type.of ? 'ARRAY' : type}`);
+  }
+  expr() { return this.binary(0); }
+  binary(level) {
+    const LEVELS = [['OR'], ['XOR'], ['AND'], ['=', '<>'], ['<', '>', '<=', '>='], ['+', '-'], ['*', '/']];
+    if (level === LEVELS.length) return this.unary();
+    let a = this.binary(level + 1);
+    while (LEVELS[level].includes(this.c.u)) {
+      const op = this.t[this.i++].u;
+      const b = this.binary(level + 1);
+      a = this.combine(op, a, b);
+    }
+    return a;
+  }
+  combine(op, a, b) {
+    const num = (t) => t === 'INT' || t === 'REAL';
+    if (['OR', 'XOR', 'AND'].includes(op)) {
+      if (a.type !== 'BOOL' || b.type !== 'BOOL') this.fail(`${op} needs BOOL`);
+      // Like CODESYS, both sides are always evaluated
+      return { type: 'BOOL', js: `R.${op.toLowerCase()}(${a.js},${b.js})` };
+    }
+    if (['=', '<>', '<', '>', '<=', '>='].includes(op)) {
+      if (a.type !== b.type && !(num(a.type) && num(b.type))) this.fail(`cannot compare ${a.type} with ${b.type}`);
+      return { type: 'BOOL', js: `(${a.js}${{ '=': '===', '<>': '!==' }[op] ?? op}${b.js})` };
+    }
+    if (!num(a.type) || !num(b.type)) this.fail(`'${op}' needs numbers`);
+    const type = a.type === 'INT' && b.type === 'INT' ? 'INT' : 'REAL';
+    if (type === 'INT') return { type, js: op === '/' ? `R.idiv(${a.js},${b.js})` : `R.int(${a.js}${op}${b.js})` };
+    return { type, js: `(${a.js}${op}${b.js})` };
+  }
+  unary() {
+    if (this.take('NOT')) { const e = this.unary(); if (e.type !== 'BOOL') this.fail('NOT needs BOOL'); return { type: 'BOOL', js: `!${e.js}` }; }
+    if (this.take('-')) { const e = this.unary(); if (e.type !== 'INT' && e.type !== 'REAL') this.fail("'-' needs a number"); return { type: e.type, js: `(-${e.js})` }; }
+    return this.primary();
+  }
+  primary() {
+    const c = this.c;
+    if (this.take('(')) { const e = this.expr(); this.need(')'); return { type: e.type, js: `(${e.js})` }; }
+    if (c.k === 'int' || c.k === 'real' || c.k === 'time') { this.i++; return { type: c.k.toUpperCase(), js: String(c.v), constant: true }; }
+    if (this.take('TRUE')) return { type: 'BOOL', js: 'true' };
+    if (this.take('FALSE')) return { type: 'BOOL', js: 'false' };
+    if (c.k === 'id' && this.t[this.i + 1].u === '(') return this.func();
+    return this.access(false);
+  }
+  func() {
+    const f = this.ident(); this.need('(');
+    if (!FUNCS.includes(f.u)) this.fail(`unsupported function ${f.v}`);
+    const a = [];
+    do a.push(this.expr()); while (this.take(','));
+    this.need(')');
+    if (a.length !== ({ MIN: 2, MAX: 2, LIMIT: 3 }[f.u] ?? 1)) this.fail(`wrong number of arguments for ${f.v}`);
+    if (a.some((x) => x.type !== 'INT' && x.type !== 'REAL')) this.fail(`${f.v} needs numbers`);
+    if (f.u === 'INT_TO_REAL' && a[0].type !== 'INT') this.fail('INT_TO_REAL needs an INT');
+    const type = f.u === 'SQRT' || f.u === 'INT_TO_REAL' || a.some((x) => x.type === 'REAL') ? 'REAL' : 'INT';
+    return { type, js: `R.${f.u}(${a.map((x) => x.js)})` };
+  }
+  lvalue() {
+    const e = this.access(true);
+    return e;
+  }
+  access(write) {
+    const id = this.ident();
+    let v = this.pou.vars.get(id.u), js = `s.${id.u}`;
+    if (!v) { v = this.g.get(id.u); js = `G.${id.u}`; }
+    if (!v && !write && this.p.get(id.u)?.kind === 'PROGRAM') { v = { type: id.u }; js = `R.programs.${id.u}`; }
+    if (!v) { this.i--; this.fail(`unknown variable ${id.v}`); }
+    if (write && v.constant) this.fail(`${id.v} is a constant`);
+    let type = v.type;
+    for (;;) {
+      if (this.take('[')) {
+        if (!type.of) this.fail(`${id.v} is not an array`);
+        const e = this.expr(); this.need(']');
+        if (e.type !== 'INT') this.fail('array index must be INT');
+        js += `[R.idx(${e.js},${type.lo},${type.hi})]`; type = type.of;
+      } else if (this.is('.')) {
+        this.i++;
+        const m = this.ident();
+        const b = BUILTIN_FB[type];
+        const mt = b ? b.out[m.u] ?? b.in[m.u] : this.p.get(type)?.vars.get(m.u);
+        if (!mt) this.fail(`${id.v} has no member ${m.v}`);
+        if (write) this.fail('members of a function block are read only');
+        js += `.${m.u}`; type = b ? mt : mt.type;
+      } else break;
+    }
+    return { js, type, constant: v.constant && !type.of };
+  }
+}
+
+// ---------------------------------------------------------------- runtime
+function link(globals, pous) {
+  const R = {
+    now: 0, // ms, simulated time
+    run: {}, programs: {},
+    or: (a, b) => a || b, and: (a, b) => a && b, xor: (a, b) => a !== b,
+    int: (x) => { if (x > 32767 || x < -32768) throw new Error('INT overflow'); return x; },
+    idiv: (a, b) => { if (b === 0) throw new Error('division by zero'); return Math.trunc(a / b); },
+    idx: (i, lo, hi) => { if (!(i >= lo && i <= hi)) throw new Error(`array index ${i} outside ${lo}..${hi}`); return i - lo; },
+    MIN: Math.min, MAX: Math.max, ABS: Math.abs, SQRT: Math.sqrt, INT_TO_REAL: (x) => x,
+    LIMIT: (lo, x, hi) => Math.min(Math.max(x, lo), hi),
+  };
+  R.run.TON = (f) => {
+    if (!f.IN) { f.Q = false; f.ET = 0; f.start = null; return; }
+    if (f.start === null) f.start = R.now;
+    f.ET = Math.min(R.now - f.start, f.PT);
+    f.Q = f.ET >= f.PT;
+  };
+  R.run.R_TRIG = (f) => { f.Q = f.CLK && !f.mem; f.mem = f.CLK; };
+
+  const make = (type, init) => {
+    if (type.of) return Array.from({ length: type.hi - type.lo + 1 }, (_, i) => make(type.of, init?.[i]));
+    if (type === 'BOOL') return init ?? false;
+    if (SCALAR.has(type)) return init ?? 0;
+    if (type === 'TON') return { IN: false, PT: 0, Q: false, ET: 0, start: null };
+    if (type === 'R_TRIG') return { CLK: false, Q: false, mem: false };
+    return instance(pous.get(type));
+  };
+  const instance = (pou) => Object.fromEntries([...pou.vars].map(([k, v]) => [k, make(v.type, v.init)]));
+
+  const G = Object.fromEntries([...globals].map(([k, v]) => [k, make(v.type, v.init)]));
+  for (const [k, pou] of pous) {
+    if (pou.kind === 'PROGRAM') R.programs[k] = instance(pou);
+    R.run[k] = new Function('R', 'G', `return function ${k}(s){${pou.js}}`)(R, G);
+  }
+
+  // Case-insensitive access by path, e.g. get('PRG_Palletizer.fbPallet.iRow') or get('S_PalletStop[2]')
+  const walk = (path) => {
+    const parts = path.toUpperCase().match(/\w+|\[\d+\]/g);
+    let vars = globals, obj = G, k = 0;
+    if (R.programs[parts[0]]) { obj = R.programs[parts[0]]; vars = pous.get(parts[0]).vars; k = 1; }
+    let type;
+    for (; k < parts.length; k++) {
+      const p = parts[k];
+      const key = p[0] === '[' ? R.idx(Number(p.slice(1, -1)), type.lo, type.hi) : p;
+      if (p[0] === '[') type = type.of;
+      else { type = vars?.get(p)?.type; vars = pous.get(type)?.vars; }
+      if (!(key in obj)) throw new Error(`unknown variable ${path}`);
+      if (k === parts.length - 1) return [obj, key];
+      obj = obj[key];
+    }
+    throw new Error(`cannot access ${path}`);
+  };
+  return {
+    get: (path) => { const [o, k] = walk(path); return o[k]; },
+    set: (path, v) => {
+      const [o, k] = walk(path);
+      if (typeof o[k] !== typeof v) throw new Error(`${path}: wrong type`);
+      o[k] = v;
+    },
+    scan: (program, ms) => { R.run[program.toUpperCase()](R.programs[program.toUpperCase()]); R.now += ms; },
+    get time() { return R.now; },
+    globals: G, programs: R.programs,
+  };
+}
+
+return { lex, compile };
+})();
+const { CYCLE_MS, ALARMS, MODES, createMachine } = (() => {
+// One palletizing cell: the compiled PLC code plus a few helpers for tests and the 3D view.
+
+
+const CYCLE_MS = 20;
+const ALARMS = ['none', 'emergency stop', 'lift timeout', 'gantry timeout', 'vacuum fault', 'row lost', 'pallet conveyor timeout'];
+const MODES = ['STOPPED', 'RUNNING', 'STOPPING', 'ALARM'];
+
+function createMachine(files) {
+  const plc = compile(files);
+  const get = plc.get, set = plc.set;
+  const m = {
+    plc, get, set,
+    scan() { plc.scan('PLC_PRG', CYCLE_MS); m.onScan?.(m); },
+    run(seconds) { for (let i = Math.round((seconds * 1000) / CYCLE_MS); i > 0; i--) m.scan(); },
+    // Scans until the condition holds, returns the time it took in seconds
+    until(cond, limit = 120) {
+      const t0 = plc.time;
+      while (!cond(m)) {
+        if (plc.time - t0 > limit * 1000) throw new Error(`condition not reached within ${limit} s: ${cond}`);
+        m.scan();
+      }
+      return (plc.time - t0) / 1000;
+    },
+    press(name, scans = 5) { set(name, true); for (let i = 0; i < scans; i++) m.scan(); set(name, false); m.scan(); },
+  };
+  return m;
+}
+
+return { CYCLE_MS, ALARMS, MODES, createMachine };
+})();
+const { createRenderer } = (() => {
+// Minimal WebGL2 renderer without libraries: boxes and cylinders, one sun with a shadow map.
+const VS = `#version 300 es
+in vec3 p; in vec3 n; uniform mat4 M, V, L; uniform vec3 S;
+out vec3 w, nn, l; out vec4 sh;
+void main(){ vec4 q = M * vec4(p * S, 1.); w = q.xyz; l = p * S; nn = mat3(M) * n; sh = L * q; gl_Position = V * q; }`;
+const FS = `#version 300 es
+precision highp float; precision highp sampler2DShadow;
+in vec3 w, nn, l; in vec4 sh; uniform vec3 C, eye, sun, bg, S; uniform float glow, gloss, shift; uniform int kind; uniform sampler2DShadow sm; out vec4 o;
+float shadow(vec3 N){
+  vec3 c = sh.xyz / sh.w * .5 + .5; if (c.x < 0. || c.x > 1. || c.y < 0. || c.y > 1. || c.z > 1.) return 1.;
+  float b = .0006 + .0016 * (1. - max(dot(N, sun), 0.)), s = 0.; vec2 t = 1. / vec2(textureSize(sm, 0));
+  for (int x = -2; x <= 2; x++) for (int y = -2; y <= 2; y++) s += texture(sm, vec3(c.xy + vec2(x, y) * t * 1.1, c.z - b));
+  return s / 25.; }
+void main(){
+  vec3 N = normalize(nn), E = normalize(eye - w), c = C;
+  if (kind == 1) { // cardboard box with tape and a label
+    vec3 a = abs(l) / S;
+    if (a.y > .499 && a.z < .11 || a.x < .5 && a.z < .11 && l.y > S.y * .32 && a.x > .499) c = mix(c, vec3(.80, .68, .47), .8);
+    if (l.x > S.x * .499 && l.z > .0 && l.z < S.z * .38 && l.y < S.y * .12 && l.y > -S.y * .3) c = vec3(.93);
+    vec3 e = step(vec3(.488), a); if (e.x + e.y + e.z > 1.5) c *= .8;
+  }
+  if (kind == 2) c *= .9 + .14 * step(.5, fract((l.z - shift) * 5.));           // belt
+  if (kind == 3) { vec2 g = abs(fract(w.xz) - .5); float d = min(.5 - g.x, .5 - g.y); c *= 1. - .07 * (1. - smoothstep(.0, .02, d)); }
+  if (kind == 4) c *= .75 + .25 * step(.5, fract((l.x + l.y + l.z) * 6.));       // hazard marking
+  float d = max(dot(N, sun), 0.) * shadow(N);
+  vec3 amb = mix(vec3(.40, .39, .38), vec3(.66, .70, .76), N.y * .5 + .5);
+  vec3 r = c * (amb * .82 + vec3(1., .96, .9) * d * .62) + gloss * pow(max(dot(N, normalize(E + sun)), 0.), 40.) * step(.01, d);
+  r = mix(r, C * 1.25, glow);
+  if (kind == 3) r = mix(r, bg, smoothstep(4.5, 10., length(w.xz - vec2(1., -.4))));
+  o = vec4(pow(clamp(r, 0., 1.), vec3(1. / 1.12)), 1.); }`;
+const VS2 = `#version 300 es
+in vec3 p; uniform mat4 M, L; uniform vec3 S; void main(){ gl_Position = L * M * vec4(p * S, 1.); }`;
+const FS2 = `#version 300 es
+precision mediump float; void main(){}`;
+
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const norm = (a) => { const k = 1 / Math.hypot(...a); return a.map((x) => x * k); };
+const mul = (a, b) => { const o = new Float32Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) o[c * 4 + r] += a[k * 4 + r] * b[c * 4 + k]; return o; };
+const look = (e, t) => { const z = norm(sub(e, t)), x = norm(cross([0, 1, 0], z)), y = cross(z, x); return [x[0], y[0], z[0], 0, x[1], y[1], z[1], 0, x[2], y[2], z[2], 0, -dot(x, e), -dot(y, e), -dot(z, e), 1]; };
+const persp = (f, a, n, r) => { const k = 1 / Math.tan(f / 2); return [k / a, 0, 0, 0, 0, k, 0, 0, 0, 0, (r + n) / (n - r), -1, 0, 0, (2 * r * n) / (n - r), 0]; };
+const ortho = (s, n, r) => [1 / s, 0, 0, 0, 0, 1 / s, 0, 0, 0, 0, -2 / (r - n), 0, 0, 0, -(r + n) / (r - n), 1];
+
+function cube() {
+  const v = [];
+  for (let a = 0; a < 3; a++) for (const s of [-1, 1]) {
+    const n = [0, 0, 0]; n[a] = s;
+    const q = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => { const p = [0, 0, 0]; p[a] = s / 2; p[(a + 1) % 3] = (i * s) / 2; p[(a + 2) % 3] = j / 2; return p; });
+    for (const i of [0, 1, 2, 0, 2, 3]) v.push(...q[i], ...n);
+  }
+  return v;
+}
+function cylinder(k = 28) {
+  const v = [];
+  const P = (i, y) => [Math.cos((i / k) * 2 * Math.PI) / 2, y, Math.sin((i / k) * 2 * Math.PI) / 2];
+  for (let i = 0; i < k; i++) {
+    const a = P(i, -.5), b = P(i + 1, -.5), c = P(i + 1, .5), d = P(i, .5), na = [a[0] * 2, 0, a[2] * 2], nb = [b[0] * 2, 0, b[2] * 2];
+    v.push(...a, ...na, ...c, ...nb, ...b, ...nb, ...a, ...na, ...d, ...na, ...c, ...nb);
+    v.push(0, .5, 0, 0, 1, 0, ...c, 0, 1, 0, ...d, 0, 1, 0, 0, -.5, 0, 0, -1, 0, ...a, 0, -1, 0, ...b, 0, -1, 0);
+  }
+  return v;
+}
+
+function createRenderer(canvas) {
+  const gl = canvas.getContext('webgl2', { antialias: true, preserveDrawingBuffer: true });
+  if (!gl) throw new Error('WebGL2 is not available in this browser');
+  const program = (vs, fs) => {
+    const p = gl.createProgram();
+    for (const [t, s] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
+      const h = gl.createShader(t); gl.shaderSource(h, s); gl.compileShader(h);
+      if (!gl.getShaderParameter(h, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(h));
+      gl.attachShader(p, h);
+    }
+    gl.bindAttribLocation(p, 0, 'p'); gl.bindAttribLocation(p, 1, 'n'); gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+    const u = {};
+    for (let i = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS) - 1; i >= 0; i--) { const n = gl.getActiveUniform(p, i).name; u[n] = gl.getUniformLocation(p, n); }
+    return { p, u };
+  };
+  const main = program(VS, FS), depth = program(VS2, FS2);
+  const mesh = (data) => {
+    const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STATIC_DRAW);
+    for (const i of [0, 1]) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, 3, gl.FLOAT, false, 24, i * 12); }
+    return { vao, n: data.length / 6 };
+  };
+  const meshes = { box: mesh(cube()), cyl: mesh(cylinder()) };
+  const SIZE = 2048, tex = gl.createTexture(), fb = gl.createFramebuffer();
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, SIZE, SIZE);
+  for (const [k, v] of [[gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, tex, 0);
+  gl.drawBuffers([gl.NONE]);
+
+  const sun = norm([.55, 1, .5]), centre = [1, .6, -.4];
+  const light = mul(ortho(4.2, 1, 16), look(centre.map((c, i) => c + sun[i] * 8), centre));
+  let list = [];
+  const push = (shape, pos, size, color, o = {}) => {
+    const { axis = 'y', yaw = 0, tilt = 0, glow = 0, gloss = .12, kind = 0, shift = 0, shadow = true } = o;
+    // columns of the rotation matrix; axis turns a cylinder to x or z
+    let X = [1, 0, 0], Y = [0, 1, 0], Z = [0, 0, 1];
+    if (axis === 'x') { X = [0, -1, 0]; Y = [1, 0, 0]; } else if (axis === 'z') { Y = [0, 0, 1]; Z = [0, -1, 0]; }
+    if (yaw || tilt) {
+      const [cy, sy, ct, st] = [Math.cos(yaw), Math.sin(yaw), Math.cos(tilt), Math.sin(tilt)];
+      X = [cy, 0, -sy]; Y = [sy * st, ct, cy * st]; Z = [sy * ct, -st, cy * ct];
+    }
+    list.push({ shape, M: new Float32Array([...X, 0, ...Y, 0, ...Z, 0, ...pos, 1]), size, color, glow, gloss, kind, shift, shadow });
+  };
+  return {
+    box: (pos, size, color, o) => push('box', pos, size, color, o),
+    // size: diameter, length along the axis
+    cyl: (pos, d, len, color, o) => push('cyl', pos, [d, len, d], color, o),
+    begin() { list = []; },
+    end({ eye, target, bg }) {
+      const pass = (pr, items) => {
+        let last;
+        for (const it of items) {
+          if (it.shape !== last) gl.bindVertexArray(meshes[last = it.shape].vao);
+          gl.uniformMatrix4fv(pr.u.M, false, it.M); gl.uniform3fv(pr.u.S, it.size);
+          if (pr === main) {
+            gl.uniform3fv(pr.u.C, it.color); gl.uniform1f(pr.u.glow, it.glow); gl.uniform1f(pr.u.gloss, it.gloss);
+            gl.uniform1i(pr.u.kind, it.kind); gl.uniform1f(pr.u.shift, it.shift);
+          }
+          gl.drawArrays(gl.TRIANGLES, 0, meshes[it.shape].n);
+        }
+      };
+      list.sort((a, b) => (a.shape < b.shape ? -1 : a.shape > b.shape ? 1 : 0));
+      gl.enable(gl.DEPTH_TEST);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(0, 0, SIZE, SIZE); gl.clear(gl.DEPTH_BUFFER_BIT);
+      gl.useProgram(depth.p); gl.uniformMatrix4fv(depth.u.L, false, light);
+      pass(depth, list.filter((i) => i.shadow));
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, canvas.width, canvas.height);
+      gl.clearColor(...bg.map((c) => c ** (1 / 1.12)), 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      gl.useProgram(main.p);
+      gl.uniformMatrix4fv(main.u.V, false, mul(persp(.62, canvas.width / canvas.height, .1, 60), look(eye, target)));
+      gl.uniformMatrix4fv(main.u.L, false, light);
+      gl.uniform3fv(main.u.eye, eye); gl.uniform3fv(main.u.sun, sun); gl.uniform3fv(main.u.bg, bg); gl.uniform1i(main.u.sm, 0);
+      pass(main, list);
+    },
+  };
+}
+
+return { createRenderer };
+})();
+const { BACKGROUND, createScene } = (() => {
+// Draws the cell. Every position comes from the variables of PRG_Plant, nothing is animated on its own
+// except the stroke of the small stopper cylinders and boxes that fell down.
+// World axes: x = gantry and pallet travel, y = up, z = along the infeed belt. Units: m.
+const RGB = (h) => [16, 8, 0].map((s) => (((h >> s) & 255) / 255) ** 1.12);
+const COL = {
+  floor: RGB(0xc9cfd3), frame: RGB(0x2f3e46), alu: RGB(0xb9c2c7), steel: RGB(0x8d989e), dark: RGB(0x23292d), belt: RGB(0x3b4347),
+  valve: RGB(0x1f7a8c), carton: RGB(0xc79a63), wood: RGB(0xd9b382), wood2: RGB(0xc49a68), yellow: RGB(0xf2b705), red: RGB(0xd7263d), green: RGB(0x1f9d55), off: RGB(0x5a6468),
+};
+const BACKGROUND = RGB(0xe6eaec);
+const BOX = [.196, .196, .236], X_PLACE = 1.9, ROLLER_TOP = .356;
+
+function createScene(r, m) {
+  const P = (n) => m.get('PRG_Plant.' + n);
+  const stroke = [0, 0, 0, 0];
+  let fallen = [], dropped = 0, carry = [0, 0], clamp = 0;
+
+  const carton = (x, y, z, o) => r.box([x, y, z], BOX, COL.carton, { kind: 1, gloss: .02, ...o });
+  const lamp = (pos, on, color) => r.box(pos, [.04, .04, .04], on ? color : COL.off, { glow: on ? 1 : 0, shadow: false });
+
+  // Top of whatever lies below a falling box
+  function ground(x, z) {
+    const c = X_PLACE + P('rPallet');
+    if (P('xPallet') && Math.abs(x - c) < .4 && Math.abs(z) < .6) return .5 + .2 * P('aiStack')[Math.max(0, Math.min(3, Math.round((c + .3 - x) / .2)))];
+    if (Math.abs(x) < .16 && z < .64) return .6;
+    return Math.abs(z) < .62 && x > -1.8 && x < 4.55 ? ROLLER_TOP : 0;
+  }
+
+  // Called once per PLC scan
+  function step(dt) {
+    const q = m.get('Q_Stopper');
+    for (let i = 0; i < 4; i++) stroke[i] += Math.max(-dt * 6, Math.min(dt * 6, (q[i] ? 1 : 0) - stroke[i]));
+    clamp += Math.max(-dt * 8, Math.min(dt * 8, (m.get('Q_Clamp') ? 1 : 0) - clamp));
+    if (P('iDropped') !== dropped) {
+      dropped = P('iDropped');
+      for (let i = 0; i < 5; i++) fallen.push({ x: carry[0], y: carry[1] - .1, z: .48 - i * .24, vx: .25 * Math.sin(i * 2.4), vz: .15 * Math.cos(i * 1.7), vy: 0, yaw: 0, tilt: 0, w: 1.5 * Math.sin(i * 1.3 + 1), age: 0 });
+    }
+    carry = [P('rX'), P('rZ')];
+    for (const f of fallen) {
+      f.age += dt; f.vy -= 9.81 * dt; f.y += f.vy * dt;
+      const low = ground(f.x, f.z) + .1;
+      if (f.y < low) { f.y = low; f.vy = f.vy < -1 ? -f.vy * .25 : 0; f.vx *= .8; f.vz *= .8; f.w *= .7; }
+      f.x += f.vx * dt; f.z += f.vz * dt; f.yaw += f.w * dt;
+    }
+    // The operator clears the floor before the restart
+    if (m.get('iMode') === 1) fallen = [];
+  }
+
+  function draw() {
+    r.box([1, -.02, -.4], [24, .04, 24], COL.floor, { kind: 3, gloss: 0, shadow: false });
+    belt(); conveyor(); pallet(); gantry(); tower();
+    for (const f of fallen) carton(f.x, f.y, f.z, { yaw: f.yaw });
+  }
+
+  function belt() {
+    const n = P('iBoxes'), pos = P('arBox'), len = 3.05, zc = .62 - len / 2;
+    r.box([0, .575, zc], [.25, .05, len], COL.belt, { kind: 2, gloss: .05, shift: beltShift() });
+    for (const s of [-1, 1]) r.box([s * .145, .575, zc], [.03, .09, len + .04], COL.alu);
+    for (const z of [.72, -.86, -2.35]) {
+      for (const s of [-1, 1]) r.box([s * .13, z > .7 ? .29 : .265, z], [.05, z > .7 ? .58 : .53, .05], COL.frame);
+      r.box([0, .16, z], [.22, .04, .04], COL.frame);
+    }
+    r.box([0, .69, .625], [.26, .14, .02], COL.steel);                                    // end stop
+    r.box([.22, .55, -2.3], [.13, .13, .22], COL.valve);                                  // motor
+    for (let i = 0; i < n; i++) carton(0, .7, .6 - pos[i] - .12);
+    r.box([-.33, .69, -.72], [.2, .07, .07], COL.valve); r.box([-.33, .33, -.72], [.05, .66, .05], COL.frame); // clamp cylinder
+    r.cyl([-.2 + clamp * .035, .69, -.72], .025, .14, COL.steel, { axis: 'x', gloss: .4 });
+    r.box([-.125 + clamp * .027, .69, -.72], [.015, .08, .12], COL.dark);
+    for (const [z, v] of [[.52, 'B_RowFront'], [-.48, 'B_RowRear']]) { r.box([.19, .69, z], [.05, .06, .05], COL.dark); lamp([.19, .74, z], m.get(v), COL.yellow); }
+  }
+  let shift = 0, lastBelt = 0;
+  function beltShift() { // follows simulated time while the belt runs
+    if (m.get('Q_Belt')) shift = (shift + .4 * (m.plc.time - lastBelt) / 1000) % 1;
+    lastBelt = m.plc.time;
+    return shift;
+  }
+
+  function conveyor() {
+    for (let x = -1.72; x < 4.5; x += .17) r.cyl([x, ROLLER_TOP - .035, 0], .07, 1.16, COL.steel, { axis: 'z', gloss: .35 });
+    for (const s of [-1, 1]) {
+      r.box([1.38, .31, s * .62], [6.35, .13, .05], COL.frame);
+      for (const x of [-1.6, .5, 2.6, 4.4]) r.box([x, .125, s * .62], [.07, .25, .07], COL.frame);
+    }
+    const stop = P('arStop');
+    for (let i = 0; i < 4; i++) for (const s of [-1, 1]) {
+      const x = X_PLACE + stop[i] + .4 + .022, h = stroke[i];
+      r.box([x, .2, s * .4], [.06, .16, .06], COL.valve);
+      r.cyl([x, .27 + h * .13, s * .4], .036, .16, i === m.get('PRG_Palletizer.fbPallet.iRow') - 1 ? COL.yellow : COL.steel, { gloss: .4 });
+    }
+  }
+
+  function pallet() {
+    if (!P('xPallet')) return;
+    const c = X_PLACE + P('rPallet'), y = ROLLER_TOP, h = P('aiStack');
+    for (const x of [-.35, 0, .35]) { r.box([c + x, y + .011, 0], [.1, .022, 1.2], COL.wood2, { gloss: 0 }); for (const z of [-.53, 0, .53]) r.box([c + x, y + .061, z], [.1, .078, .14], COL.wood2, { gloss: 0 }); }
+    for (const z of [-.53, 0, .53]) r.box([c, y + .111, z], [.8, .022, .14], COL.wood2, { gloss: 0 });
+    for (const x of [-.34, -.17, 0, .17, .34]) r.box([c + x, y + .133, 0], [.12, .022, 1.2], COL.wood, { gloss: 0 });
+    for (let row = 0; row < 4; row++) for (let k = 0; k < h[row]; k++) for (let i = 0; i < 5; i++) carton(c - P('arStop')[row], .6 + k * .2, .48 - i * .24);
+  }
+
+  function gantry() {
+    const x = P('rX'), z = P('rZ');
+    for (const px of [-.55, 2.62]) { for (const s of [-1, 1]) { r.box([px, 1.12, s * .88], [.1, 2.24, .1], COL.frame); r.box([px, .01, s * .88], [.2, .02, .2], COL.dark); } r.box([px, 2.2, 0], [.1, .1, 1.86], COL.frame); }
+    r.box([1.035, 2.2, -.1], [3.27, .14, .12], COL.alu, { gloss: .3 });                    // rodless linear unit
+    r.box([1.035, 2.2, -.037], [3.0, .03, .008], COL.dark);
+    r.box([x, 2.2, .03], [.3, .22, .1], COL.valve);                                       // slide
+    for (const s of [-1, 1]) {                                                             // twin lift
+      r.box([x, 2.02, .03 + s * .25], [.13, .44, .11], COL.valve);
+      for (const g of [-.035, .035]) r.cyl([x + g, z + .52, .03 + s * .25], .024, .78, COL.steel, { gloss: .5 });
+      r.box([x, z + .92, .03 + s * .25], [.13, .03, .11], COL.alu);
+    }
+    r.box([x, 2.12, .03], [.12, .08, .5], COL.valve);
+    r.box([x, z + .115, 0], [.1, .035, 1.16], COL.alu, { gloss: .3 });
+    const press = m.get('S_Contact') || P('xCarry') ? .012 : 0;
+    for (let i = 0; i < 5; i++) { const zz = .48 - i * .24; r.cyl([x, z + .07, zz], .022, .08, COL.steel); r.cyl([x, z + .016 - press / 2, zz], .085 + press, .032 - press, COL.dark, { gloss: .05 }); }
+    if (P('xCarry')) for (let i = 0; i < 5; i++) carton(x, z - .1, .48 - i * .24);
+    lamp([-.03, 2.3, -.1], m.get('S_GantryPick'), COL.yellow); lamp([X_PLACE + .03, 2.3, -.1], m.get('S_GantryPlace'), COL.yellow);
+    lamp([x, z + .16, .03], m.get('S_Vacuum'), COL.green);
+  }
+
+  function tower() {
+    const p = [2.62, 0, .88];
+    r.cyl([p[0], 2.3, p[2]], .03, .12, COL.steel);
+    [['Q_LampRun', COL.green], ['Q_LampDone', COL.yellow], ['Q_LampAlarm', COL.red]].forEach(([v, c], i) => r.cyl([p[0], 2.4 + i * .095, p[2]], .085, .09, m.get(v) ? c : c.map((k) => k * .45 + .12), { glow: m.get(v) ? 1 : 0 }));
+  }
+  return { step, draw };
+}
+
+return { BACKGROUND, createScene };
+})();
+const { startApp } = (() => {
+
+
+
+
+function startApp(sources) {
+  const $ = (s) => document.querySelector(s);
+  const canvas = $('#view');
+  const m = createMachine(sources);
+  const r = createRenderer(canvas);
+  const scene = createScene(r, m);
+  m.onScan = () => scene.step(CYCLE_MS / 1000);
+
+  // Camera
+  const cam = { yaw: .3, pitch: .38, dist: 7.6, target: [1.15, .85, -.25] };
+  function view() {
+    const wide = Math.min(1, canvas.width / canvas.height / 1.5);
+    const d = cam.dist / wide, c = Math.cos(cam.pitch);
+    return { target: cam.target, bg: BACKGROUND, eye: [cam.target[0] + d * c * Math.sin(cam.yaw), cam.target[1] + d * Math.sin(cam.pitch), cam.target[2] + d * c * Math.cos(cam.yaw)] };
+  }
+  const draw = () => { r.begin(); scene.draw(); r.end(view()); };
+  const turn = (dx, dy) => { cam.yaw -= dx; cam.pitch = Math.max(.05, Math.min(1.45, cam.pitch + dy)); };
+  const zoom = (k) => { cam.dist = Math.max(3, Math.min(14, cam.dist * k)); };
+  const pointers = new Map();
+  canvas.addEventListener('pointerdown', (e) => { canvas.setPointerCapture(e.pointerId); pointers.set(e.pointerId, [e.clientX, e.clientY]); });
+  canvas.addEventListener('pointermove', (e) => {
+    const p = pointers.get(e.pointerId); if (!p) return;
+    const gap = () => { const [a, b] = [...pointers.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]); };
+    const before = pointers.size === 2 && gap();
+    if (pointers.size === 1) turn((e.clientX - p[0]) * .006, (e.clientY - p[1]) * .005);
+    pointers.set(e.pointerId, [e.clientX, e.clientY]);
+    if (before) zoom(before / Math.max(1, gap()));
+  });
+  for (const t of ['pointerup', 'pointercancel']) canvas.addEventListener(t, (e) => pointers.delete(e.pointerId));
+  canvas.addEventListener('wheel', (e) => { e.preventDefault(); zoom(Math.exp(e.deltaY * .001)); }, { passive: false });
+  canvas.addEventListener('keydown', (e) => {
+    const k = { ArrowLeft: [.08, 0], ArrowRight: [-.08, 0], ArrowUp: [0, .06], ArrowDown: [0, -.06] }[e.key];
+    if (k) turn(...k); else if (e.key === '+') zoom(.9); else if (e.key === '-') zoom(1.1); else return;
+    e.preventDefault();
+  });
+
+  // Operator panel. A push button stays TRUE for at least five scans
+  const hold = {};
+  const press = (v) => { hold[v] = 5; m.set(v, true); };
+  const scan = () => { m.scan(); for (const v in hold) if (--hold[v] <= 0) { m.set(v, false); delete hold[v]; } };
+  $('#start').onclick = () => press('I_Start');
+  $('#stop').onclick = () => press('I_Stop');
+  $('#reset').onclick = () => press('I_Reset');
+  $('#estop').onclick = () => { const ok = !m.get('I_EStopOK'); m.set('I_EStopOK', ok); $('#estop').setAttribute('aria-pressed', !ok); $('#estop').textContent = ok ? 'E-STOP' : 'Release E-STOP'; };
+  for (const [id, v] of [['rows', 'iSetRows'], ['layers', 'iSetLayers'], ['batch', 'iSetBatch']]) {
+    $('#' + id).value = m.get(v); $('#' + id).onchange = (e) => m.set(v, Number(e.target.value));
+  }
+  let speed = 1;
+  for (const b of document.querySelectorAll('[data-speed]')) b.onclick = () => { speed = Number(b.dataset.speed); document.querySelectorAll('[data-speed]').forEach((x) => x.setAttribute('aria-pressed', x === b)); };
+  for (const c of document.querySelectorAll('[data-fault]')) c.onchange = () => m.set(c.dataset.fault, c.checked);
+
+  // Status. Step names come from the PLC constants
+  const names = (prefix) => Object.fromEntries(Object.entries(m.plc.globals).filter(([k]) => k.startsWith(prefix)).map(([k, v]) => [v, k.slice(prefix.length).replaceAll('_', ' ')]));
+  const GS = names('GS_'), PS = names('PS_');
+  const io = [];
+  for (const [box, prefix] of [['#inputs', /^(I_|B_|S_)/], ['#outputs', /^Q_/]]) {
+    for (const f of sources['GVL_IO.st'].matchAll(/^\s+(\w+)\s*:\s*(ARRAY)?/gm)) {
+      if (!prefix.test(f[1])) continue;
+      for (const i of f[2] ? [1, 2, 3, 4] : [0]) {
+        const li = document.createElement('li'); li.textContent = i ? `${f[1]}[${i}]` : f[1]; $(box).append(li);
+        io.push([li, i ? `${f[1]}[${i}]` : f[1]]);
+      }
+    }
+  }
+  const text = (id, t) => { const e = $(id); if (e.textContent !== String(t)) e.textContent = t; };
+  function status() {
+    const mode = m.get('iMode'), a = m.get('iAlarm'), p = 'PRG_Palletizer.fbPallet.';
+    text('#mode', MODES[mode]); $('#mode').dataset.mode = MODES[mode];
+    text('#message', a ? `Alarm ${a}: ${ALARMS[a]}. ${m.get('I_EStopOK') ? 'Clear the fault, then press Reset and Start.' : 'Release the E-STOP, then press Reset and Start.'}`
+      : m.get('xBatchDone') && mode === 0 ? 'Batch complete.' : mode === 0 ? 'Press Start.' : mode === 2 ? 'Finishing the current row.' : 'Automatic cycle.');
+    text('#gantry', GS[m.get('PRG_Palletizer.fbGantry.iStep')]); text('#pallet', PS[m.get(p + 'iState')]);
+    text('#row', `${m.get(p + 'iRow')} / ${m.get('PRG_Palletizer.iRows')}`); text('#layer', `${m.get(p + 'iLayer')} / ${m.get('PRG_Palletizer.iLayers')}`);
+    text('#placed', m.get('iRowsPlaced') * 5); text('#pallets', m.get('iPalletsDone'));
+    for (const [li, v] of io) li.classList.toggle('on', m.get(v));
+  }
+
+  function resize() {
+    const d = Math.min(devicePixelRatio || 1, 2), w = Math.round(canvas.clientWidth * d), h = Math.round(canvas.clientHeight * d);
+    if (w && h && (canvas.width !== w || canvas.height !== h)) { canvas.width = w; canvas.height = h; }
+  }
+  // Simulation time is independent of the frame rate
+  let last, rest = 0;
+  function frame(t) {
+    rest += Math.min(100, t - (last ?? t)) * speed; last = t;
+    while (rest >= CYCLE_MS) { scan(); rest -= CYCLE_MS; }
+    resize(); draw(); status();
+    requestAnimationFrame(frame);
+  }
+  const api = { m, cam, press, scan, draw, status, resize, canvas };
+  if (!new URLSearchParams(location.search).has('capture')) requestAnimationFrame(frame);
+  return api;
+}
+
+return { startApp };
+})();
+window.cell = startApp({"FB_Gantry.st":"(* Pick-and-place sequence of the gantry: horizontal axis, lift and vacuum cups. *)\nFUNCTION_BLOCK FB_Gantry\nVAR_INPUT\n    xEnable      : BOOL;     // FALSE freezes the sequence, the vacuum stays as it is\n    xStart       : BOOL;\n    xPalletReady : BOOL;\nEND_VAR\nVAR_OUTPUT\n    xToPlace   : BOOL;\n    xToPick    : BOOL;\n    xDown      : BOOL;\n    xUp        : BOOL;\n    xVacuum    : BOOL;\n    xBlowOff   : BOOL;\n    xRowTaken  : BOOL;       // one scan: the row has left the belt\n    xRowPlaced : BOOL;       // one scan: the row is on the pallet, lift is up\n    iStep      : INT := 0;\n    iAlarm     : INT;\nEND_VAR\nVAR\n    iTimedStep : INT := -1;\n    tonStep    : TON;\n    tonGrip    : TON;\n    tonBlow    : TON;\n    tonLost    : TON;\nEND_VAR\n\nxToPlace   := FALSE;\nxToPick    := FALSE;\nxDown      := FALSE;\nxUp        := FALSE;\nxBlowOff   := FALSE;\nxRowTaken  := FALSE;\nxRowPlaced := FALSE;\niAlarm     := AL_NONE;\n\n// The step timer restarts on every step change and after a freeze\ntonStep(IN := xEnable AND iStep = iTimedStep AND iStep \u003c> GS_IDLE AND iStep \u003c> GS_WAIT_PALLET, PT := tStepLimit);\niTimedStep := iStep;\ntonGrip(IN := xEnable AND iStep = GS_GRIP AND S_Vacuum, PT := T#200MS);\ntonBlow(IN := xEnable AND iStep = GS_RELEASE, PT := T#400MS);\ntonLost(IN := xEnable AND iStep >= GS_PICK_UP AND iStep \u003c= GS_PLACE_DOWN AND NOT S_Vacuum, PT := T#100MS);\n\nIF xEnable THEN\n    CASE iStep OF\n        GS_RETURN:\n            xUp     := NOT S_LiftUp;\n            xToPick := S_LiftUp AND NOT S_GantryPick;\n            IF S_LiftUp AND S_GantryPick THEN\n                iStep := GS_IDLE;\n            END_IF\n\n        GS_IDLE:\n            IF xStart THEN\n                iStep := GS_PICK_DOWN;\n            END_IF\n\n        GS_PICK_DOWN:\n            xDown := NOT S_Contact;\n            IF S_Contact THEN\n                iStep := GS_GRIP;\n            END_IF\n\n        GS_GRIP:\n            xVacuum := TRUE;\n            IF tonGrip.Q THEN\n                iStep := GS_PICK_UP;\n            END_IF\n\n        GS_PICK_UP:\n            xUp := NOT S_LiftUp;\n            IF S_LiftUp THEN\n                xRowTaken := TRUE;\n                iStep := GS_WAIT_PALLET;\n            END_IF\n\n        GS_WAIT_PALLET:\n            IF xPalletReady THEN\n                iStep := GS_TO_PLACE;\n            END_IF\n\n        GS_TO_PLACE:\n            xToPlace := NOT S_GantryPlace;\n            IF S_GantryPlace THEN\n                iStep := GS_PLACE_DOWN;\n            END_IF\n\n        GS_PLACE_DOWN:\n            xDown := xPalletReady AND NOT S_Contact;\n            IF S_Contact THEN\n                iStep := GS_RELEASE;\n            END_IF\n\n        GS_RELEASE:\n            xVacuum  := FALSE;\n            xBlowOff := TRUE;\n            IF tonBlow.Q AND NOT S_Vacuum THEN\n                iStep := GS_PLACE_UP;\n            END_IF\n\n        GS_PLACE_UP:\n            xUp := NOT S_LiftUp;\n            IF S_LiftUp THEN\n                xRowPlaced := TRUE;\n                iStep := GS_RETURN;\n            END_IF\n    END_CASE\n\n    // Supervision\n    IF tonLost.Q THEN\n        // The boxes are gone: ask for a new row and start over\n        iAlarm    := AL_ROW_LOST;\n        xVacuum   := FALSE;\n        xRowTaken := TRUE;\n        iStep     := GS_RETURN;\n    ELSIF tonStep.Q THEN\n        CASE iStep OF\n            GS_PICK_DOWN, GS_PICK_UP, GS_PLACE_DOWN, GS_PLACE_UP:\n                iAlarm := AL_LIFT;\n            GS_TO_PLACE:\n                iAlarm := AL_GANTRY;\n            GS_GRIP:\n                iAlarm  := AL_VACUUM;\n                xVacuum := FALSE;\n                iStep   := GS_RETURN;    // the row is still on the belt: try again\n            GS_RELEASE:\n                iAlarm := AL_VACUUM;\n            GS_RETURN:\n                IF S_LiftUp THEN\n                    iAlarm := AL_GANTRY;\n                ELSE\n                    iAlarm := AL_LIFT;\n                END_IF\n        END_CASE\n    END_IF\nEND_IF\nEND_FUNCTION_BLOCK\n","FB_Infeed.st":"(* Collects a row of five boxes against the end stop of the infeed belt. *)\nFUNCTION_BLOCK FB_Infeed\nVAR_INPUT\n    xEnable   : BOOL;\n    xRowTaken : BOOL;\nEND_VAR\nVAR_OUTPUT\n    xBelt     : BOOL;\n    xClamp    : BOOL;\n    xRowReady : BOOL;\nEND_VAR\nVAR\n    tonSettled : TON;\nEND_VAR\n\n// A moving box covers B_RowRear for 0.6 s, a resting one for longer\ntonSettled(IN := xEnable AND B_RowFront AND B_RowRear AND NOT xRowReady, PT := T#800MS);\nIF tonSettled.Q THEN\n    xRowReady := TRUE;\nEND_IF\nIF xRowTaken THEN\n    xRowReady := FALSE;\nEND_IF\n\nxClamp := xRowReady;\nxBelt  := xEnable AND NOT xRowReady;\nEND_FUNCTION_BLOCK\n","FB_Pallet.st":"(* Moves the pallet row by row against the stoppers and exchanges full pallets. *)\nFUNCTION_BLOCK FB_Pallet\nVAR_INPUT\n    xEnable    : BOOL;\n    xClear     : BOOL;       // lift is up, the pallet may move\n    xRowPlaced : BOOL;\n    iRows      : INT;\n    iLayers    : INT;\nEND_VAR\nVAR_OUTPUT\n    xFwd        : BOOL;\n    xRev        : BOOL;\n    axStopper   : ARRAY[1..4] OF BOOL;\n    xReady      : BOOL;\n    xPalletDone : BOOL;      // one scan: a full pallet has left\n    iState      : INT := 0;\n    iRow        : INT := 1;\n    iLayer      : INT := 1;\n    iAlarm      : INT;\nEND_VAR\nVAR\n    iTimedState : INT := -1;\n    tonState    : TON;\n    i           : INT;\nEND_VAR\n\nxFwd        := FALSE;\nxRev        := FALSE;\nxPalletDone := FALSE;\niAlarm      := AL_NONE;\n\ntonState(IN := xEnable AND xClear AND iState = iTimedState AND iState \u003c> PS_READY, PT := T#10S);\niTimedState := iState;\n\nIF xEnable THEN\n    CASE iState OF\n        PS_INDEX:\n            xFwd := NOT S_PalletStop[iRow];\n            IF S_PalletStop[iRow] THEN\n                iState := PS_READY;\n            END_IF\n\n        PS_READY:\n            IF xRowPlaced THEN\n                IF iRow \u003c iRows THEN\n                    iRow   := iRow + 1;\n                    iState := PS_INDEX;\n                ELSIF iLayer \u003c iLayers THEN\n                    iRow   := 1;\n                    iLayer := iLayer + 1;\n                    iState := PS_REWIND;\n                ELSE\n                    iState := PS_EJECT;\n                END_IF\n            END_IF\n\n        PS_REWIND:\n            xRev := NOT S_PalletHome;\n            IF S_PalletHome THEN\n                iState := PS_INDEX;\n            END_IF\n\n        PS_EJECT:\n            xFwd := TRUE;\n            IF S_PalletExit THEN\n                iState := PS_LEAVE;\n            END_IF\n\n        PS_LEAVE:\n            xFwd := TRUE;\n            IF NOT S_PalletExit THEN\n                xPalletDone := TRUE;\n                iRow   := 1;\n                iLayer := 1;\n                iState := PS_INDEX;\n            END_IF\n    END_CASE\n\n    IF tonState.Q THEN\n        iAlarm := AL_PALLET;\n    END_IF\nEND_IF\n\n// Only the stopper of the current row is raised\nFOR i := 1 TO 4 DO\n    axStopper[i] := i = iRow AND (iState = PS_INDEX OR iState = PS_READY);\nEND_FOR\nxReady := iState = PS_READY AND S_PalletStop[iRow];\n\n// Interlock\nxFwd := xFwd AND xClear;\nxRev := xRev AND xClear;\nEND_FUNCTION_BLOCK\n","GVL_Const.st":"(* State, mode and alarm codes. Shared by the PLC program, the tests and the 3D view. *)\nVAR_GLOBAL CONSTANT\n    // Operating modes\n    MODE_STOPPED   : INT := 0;\n    MODE_RUNNING   : INT := 1;\n    MODE_STOPPING  : INT := 2;    // finishes the current row, then stops\n    MODE_ALARM     : INT := 3;    // motion frozen, a held row stays on the cups\n\n    // Gantry steps\n    GS_RETURN      : INT := 0;    // power-up and recovery: lift up, then drive to pick\n    GS_IDLE        : INT := 10;\n    GS_PICK_DOWN   : INT := 20;\n    GS_GRIP        : INT := 30;\n    GS_PICK_UP     : INT := 40;\n    GS_WAIT_PALLET : INT := 50;\n    GS_TO_PLACE    : INT := 60;\n    GS_PLACE_DOWN  : INT := 70;\n    GS_RELEASE     : INT := 80;\n    GS_PLACE_UP    : INT := 90;\n\n    // Pallet states\n    PS_INDEX       : INT := 0;    // forward against the stopper of the current row\n    PS_READY       : INT := 10;\n    PS_REWIND      : INT := 20;   // back to home, a new layer starts at row 1\n    PS_EJECT       : INT := 30;\n    PS_LEAVE       : INT := 40;\n\n    // Alarms, the first one is latched\n    AL_NONE        : INT := 0;\n    AL_ESTOP       : INT := 1;\n    AL_LIFT        : INT := 2;\n    AL_GANTRY      : INT := 3;\n    AL_VACUUM      : INT := 4;    // vacuum not built up or not released in time\n    AL_ROW_LOST    : INT := 5;    // vacuum lost while carrying a row\n    AL_PALLET      : INT := 6;\n\n    BOXES_PER_ROW  : INT := 5;\n    MAX_ROWS       : INT := 4;    // one pneumatic stopper per row\n    MAX_LAYERS     : INT := 3;\nEND_VAR\n","GVL_HMI.st":"(* Recipe and status. *)\nVAR_GLOBAL\n    iSetRows     : INT := 4;     // rows per layer, 1..MAX_ROWS\n    iSetLayers   : INT := 2;     // layers per pallet, 1..MAX_LAYERS\n    iSetBatch    : INT := 0;     // pallets per batch, 0 = endless\n\n    iMode        : INT := 0;\n    iAlarm       : INT := 0;\n    iPalletsDone : INT := 0;\n    iRowsPlaced  : INT := 0;\n    xBatchDone   : BOOL;\n    tStepLimit   : TIME := T#6S; // longest time for one gantry step\n\n    xSimulation  : BOOL := TRUE; // TRUE: PRG_Plant drives the sensors\nEND_VAR\n","GVL_IO.st":"(* Process image. On a real machine these variables are mapped to the I/O modules. *)\nVAR_GLOBAL\n    // Operator panel\n    I_Start       : BOOL;\n    I_Stop        : BOOL;\n    I_Reset       : BOOL;\n    I_EStopOK     : BOOL := TRUE;            // normally closed, FALSE = pressed\n\n    // Sensors\n    B_RowFront    : BOOL;                    // box at the end of the infeed belt\n    B_RowRear     : BOOL;                    // box at the last place of the row\n    S_GantryPick  : BOOL;\n    S_GantryPlace : BOOL;\n    S_LiftUp      : BOOL;\n    S_Contact     : BOOL;                    // cup carrier compressed: load is resting\n    S_Vacuum      : BOOL;                    // vacuum switch\n    S_PalletHome  : BOOL;\n    S_PalletStop  : ARRAY[1..4] OF BOOL;     // pallet rests against stopper i\n    S_PalletExit  : BOOL;\n\n    // Actuators\n    Q_Belt        : BOOL;\n    Q_Clamp       : BOOL;                    // holds back the box behind the row\n    Q_ToPlace     : BOOL;                    // 5/3 closed-centre valve: both off = hold\n    Q_ToPick      : BOOL;\n    Q_LiftDown    : BOOL;                    // 5/3 closed-centre valve: both off = hold\n    Q_LiftUp      : BOOL;\n    Q_Vacuum      : BOOL;\n    Q_BlowOff     : BOOL;\n    Q_PalletFwd   : BOOL;\n    Q_PalletRev   : BOOL;\n    Q_Stopper     : ARRAY[1..4] OF BOOL;\n    Q_LampRun     : BOOL;\n    Q_LampAlarm   : BOOL;                    // flashing\n    Q_LampDone    : BOOL;                    // batch complete\nEND_VAR\n","GVL_Sim.st":"(* Fault injection and external axes for the plant model. *)\nVAR_GLOBAL\n    xFltLeak     : BOOL;     // suction cups leak\n    xFltGantry   : BOOL;     // horizontal axis is stuck\n    xFltLift     : BOOL;     // lift is stuck\n    xFltPallet   : BOOL;     // pallet conveyor is jammed\n    xFltNoBoxes  : BOOL;     // no product\n    xFltNoPallet : BOOL;     // pallet magazine is empty\n\n    // TRUE: positions and vacuum come from a pneumatic simulation, not from the model\n    xExtAxes     : BOOL;\n    rExtX        : REAL := 0.0;\n    rExtZ        : REAL := 1.45;\n    xExtVacuum   : BOOL;\nEND_VAR\n","PLC_PRG.st":"(* Cyclic task, 20 ms. *)\nPROGRAM PLC_PRG\nVAR\nEND_VAR\n\nIF xSimulation THEN\n    PRG_Plant();\nEND_IF\nPRG_Palletizer();\nEND_PROGRAM\n","PRG_Palletizer.st":"(* Machine control: modes, alarms, recipe and the handshake between the three stations. *)\nPROGRAM PRG_Palletizer\nVAR\n    fbInfeed    : FB_Infeed;\n    fbGantry    : FB_Gantry;\n    fbPallet    : FB_Pallet;\n    rtStart     : R_TRIG;\n    rtReset     : R_TRIG;\n    xEnable     : BOOL;\n    xLastPallet : BOOL;\n    iRows       : INT := 4;\n    iLayers     : INT := 2;\n    iBatch      : INT := 0;\n    tonLampOn   : TON;\n    tonLampOff  : TON;\nEND_VAR\n\nrtStart(CLK := I_Start);\nrtReset(CLK := I_Reset);\n\n// 1. Modes\nIF NOT I_EStopOK AND iAlarm = AL_NONE THEN\n    iAlarm := AL_ESTOP;\nEND_IF\nIF iAlarm \u003c> AL_NONE THEN\n    iMode := MODE_ALARM;\n    IF rtReset.Q AND I_EStopOK THEN\n        iAlarm := AL_NONE;\n        iMode  := MODE_STOPPED;\n    END_IF\nELSIF I_Stop THEN\n    IF iMode = MODE_RUNNING THEN\n        iMode := MODE_STOPPING;\n    END_IF\nELSIF rtStart.Q THEN\n    IF xBatchDone THEN\n        xBatchDone   := FALSE;\n        iPalletsDone := 0;\n    END_IF\n    iMode := MODE_RUNNING;\nEND_IF\nxEnable := iMode = MODE_RUNNING OR iMode = MODE_STOPPING;\n\n// 2. The recipe is taken over only for a new pallet\nIF fbPallet.iRow = 1 AND fbPallet.iLayer = 1 AND fbPallet.iState = PS_INDEX THEN\n    iRows   := LIMIT(1, iSetRows, MAX_ROWS);\n    iLayers := LIMIT(1, iSetLayers, MAX_LAYERS);\nEND_IF\niBatch := MAX(0, iSetBatch);\n\n// 3. Stations. No row is picked ahead once the last pallet of the batch is full\nxLastPallet := iBatch > 0 AND iPalletsDone + 1 >= iBatch\n               AND (fbPallet.iState = PS_EJECT OR fbPallet.iState = PS_LEAVE);\nfbGantry(xEnable      := xEnable,\n         xStart       := iMode = MODE_RUNNING AND fbInfeed.xRowReady AND NOT xLastPallet,\n         xPalletReady := fbPallet.xReady);\nfbInfeed(xEnable := xEnable, xRowTaken := fbGantry.xRowTaken);\nfbPallet(xEnable    := xEnable,\n         xClear     := S_LiftUp OR S_GantryPick,\n         xRowPlaced := fbGantry.xRowPlaced,\n         iRows      := iRows,\n         iLayers    := iLayers);\n\n// 4. Counters and end of batch\nIF fbGantry.xRowPlaced THEN\n    iRowsPlaced := iRowsPlaced + 1;\nEND_IF\nIF fbPallet.xPalletDone THEN\n    iPalletsDone := iPalletsDone + 1;\n    IF iBatch > 0 AND iPalletsDone >= iBatch THEN\n        xBatchDone := TRUE;\n        iMode      := MODE_STOPPING;\n    END_IF\nEND_IF\nIF iMode = MODE_STOPPING AND fbGantry.iStep = GS_IDLE AND fbPallet.iState = PS_READY THEN\n    iMode := MODE_STOPPED;\nEND_IF\n\n// 5. Alarms: the first one stops the machine in the same scan\nIF fbGantry.iAlarm \u003c> AL_NONE THEN\n    iAlarm := fbGantry.iAlarm;\nELSIF fbPallet.iAlarm \u003c> AL_NONE THEN\n    iAlarm := fbPallet.iAlarm;\nEND_IF\nIF iAlarm \u003c> AL_NONE THEN\n    iMode := MODE_ALARM;\nEND_IF\nxEnable := iMode = MODE_RUNNING OR iMode = MODE_STOPPING;\n\n// 6. Outputs. The lift must be up before the gantry moves sideways\nQ_Belt      := fbInfeed.xBelt AND xEnable;\nQ_Clamp     := fbInfeed.xClamp;\nQ_ToPlace   := fbGantry.xToPlace AND S_LiftUp AND xEnable;\nQ_ToPick    := fbGantry.xToPick AND S_LiftUp AND xEnable;\nQ_LiftDown  := fbGantry.xDown AND xEnable;\nQ_LiftUp    := fbGantry.xUp AND xEnable;\nQ_Vacuum    := fbGantry.xVacuum;            // kept in an alarm: never drop a row\nQ_BlowOff   := fbGantry.xBlowOff AND xEnable;\nQ_PalletFwd := fbPallet.xFwd AND xEnable;\nQ_PalletRev := fbPallet.xRev AND xEnable;\nQ_Stopper   := fbPallet.axStopper;\n\n// 7. Signal lamps\ntonLampOn(IN := NOT tonLampOff.Q, PT := T#500MS);\ntonLampOff(IN := tonLampOn.Q, PT := T#500MS);\nQ_LampRun   := xEnable;\nQ_LampAlarm := iMode = MODE_ALARM AND NOT tonLampOn.Q;\nQ_LampDone  := xBatchDone;\nEND_PROGRAM\n","PRG_Plant.st":"(* Plant model for simulation: belt, gantry, vacuum, pallet. Fixed step of 20 ms, units m and s. *)\nPROGRAM PRG_Plant\nVAR CONSTANT\n    T_STEP     : REAL := 0.02;\n    BOX_LEN    : REAL := 0.24;    // along the belt, five boxes = 1.2 m\n    BOX_HEIGHT : REAL := 0.2;\n    BELT_TOP   : REAL := 0.6;\n    PALLET_TOP : REAL := 0.5;\n    X_PLACE    : REAL := 1.9;\n    Z_UP       : REAL := 1.45;\n    Z_MIN      : REAL := 0.55;\n    ACC        : REAL := 2.5;\nEND_VAR\nVAR\n    arBox      : ARRAY[1..14] OF REAL;    // distance of the box front to the end stop\n    iBoxes     : INT := 0;\n    rFeedTime  : REAL := 0.0;\n    rX         : REAL := 0.6;             // starts away from home on purpose\n    rVx        : REAL;\n    rZ         : REAL := 1.2;             // height of the suction cups\n    rVz        : REAL;\n    rVacuum    : REAL;                    // 0..1\n    xCarry     : BOOL;\n    iDropped   : INT;                     // rows lost\n    xPallet    : BOOL;\n    rPallet    : REAL := -3.2;            // pallet centre, 0 = below the place position\n    aiStack    : ARRAY[1..4] OF INT;      // boxes on top of each other in every row\n    iSlot      : INT := 1;                // pallet row below the gripper\n    arStop     : ARRAY[1..4] OF REAL := [-0.3, -0.1, 0.1, 0.3];\n    rFloor     : REAL;\n    rTarget    : REAL;\n    rNew       : REAL;\n    rLimit     : REAL;\n    xRowOnBelt : BOOL;\n    i          : INT;\nEND_VAR\n\n// 1. Infeed belt. New boxes arrive every 0.9 s\nrFeedTime := rFeedTime + T_STEP;\nIF rFeedTime >= 0.9 AND NOT xFltNoBoxes AND iBoxes \u003c 13 AND Q_Belt THEN\n    IF iBoxes = 0 THEN\n        rLimit := 0.0;\n    ELSE\n        rLimit := arBox[iBoxes] + BOX_LEN;\n    END_IF\n    IF rLimit \u003c= 2.9 THEN\n        iBoxes := iBoxes + 1;\n        arBox[iBoxes] := 2.9;\n        rFeedTime := 0.0;\n    END_IF\nEND_IF\nIF Q_Belt THEN\n    rLimit := 0.0;\n    FOR i := 1 TO iBoxes DO\n        IF NOT (Q_Clamp AND i > BOXES_PER_ROW) THEN\n            arBox[i] := MAX(rLimit, arBox[i] - 0.4 * T_STEP);\n        END_IF\n        rLimit := arBox[i] + BOX_LEN;\n    END_FOR\nEND_IF\nB_RowFront := FALSE;\nB_RowRear  := FALSE;\nFOR i := 1 TO iBoxes DO\n    IF arBox[i] \u003c 0.005 THEN\n        B_RowFront := TRUE;\n    END_IF\n    IF arBox[i] \u003c= 1.08 AND arBox[i] + BOX_LEN >= 1.08 THEN\n        B_RowRear := TRUE;\n    END_IF\nEND_FOR\nxRowOnBelt := FALSE;\nIF iBoxes >= BOXES_PER_ROW THEN\n    xRowOnBelt := arBox[BOXES_PER_ROW] \u003c 0.97;\nEND_IF\n\n// 2. Horizontal axis with end cushioning\nrTarget := 0.0;\nIF Q_ToPlace AND NOT xFltGantry THEN\n    rTarget := MIN(1.0, SQRT(2.0 * ACC * MAX(0.0, X_PLACE - rX)) + 0.03);\nELSIF Q_ToPick AND NOT xFltGantry THEN\n    rTarget := -MIN(1.0, SQRT(2.0 * ACC * MAX(0.0, rX)) + 0.03);\nEND_IF\nrVx := rVx + LIMIT(-2.0 * ACC * T_STEP, rTarget - rVx, 2.0 * ACC * T_STEP);\nrX  := LIMIT(0.0, rX + rVx * T_STEP, X_PLACE);\nIF xExtAxes THEN\n    rX  := LIMIT(0.0, rExtX, X_PLACE);\n    rVx := 0.0;\nEND_IF\nS_GantryPick  := rX \u003c= 0.002;\nS_GantryPlace := rX >= X_PLACE - 0.002;\n\n// 3. Pallet row below the gripper and height of the surface below the cups\niSlot := 0;\nFOR i := 1 TO 4 DO\n    IF xPallet AND ABS(rPallet - arStop[i]) \u003c 0.02 THEN\n        iSlot := i;\n    END_IF\nEND_FOR\nrFloor := 0.0;\nIF rX \u003c 0.1 AND xRowOnBelt AND NOT xCarry THEN\n    rFloor := BELT_TOP + BOX_HEIGHT;\nELSIF rX > X_PLACE - 0.1 AND iSlot > 0 THEN\n    rFloor := PALLET_TOP + INT_TO_REAL(aiStack[MAX(1, iSlot)]) * BOX_HEIGHT;\n    IF xCarry THEN\n        rFloor := rFloor + BOX_HEIGHT;\n    END_IF\nEND_IF\n\n// 4. Lift\nrTarget := 0.0;\nIF Q_LiftDown AND NOT xFltLift THEN\n    rTarget := -0.6;\nELSIF Q_LiftUp AND NOT xFltLift THEN\n    rTarget := 0.6;\nEND_IF\nrVz := rVz + LIMIT(-2.0 * ACC * T_STEP, rTarget - rVz, 2.0 * ACC * T_STEP);\nrNew := rZ + rVz * T_STEP;\nIF xExtAxes THEN\n    rNew := rExtZ;\n    rVz  := 0.0;\nEND_IF\nrZ  := LIMIT(MAX(Z_MIN, rFloor), rNew, Z_UP);\nS_LiftUp  := rZ >= Z_UP - 0.002;\nS_Contact := rFloor > 0.0 AND rZ \u003c= rFloor + 0.002;\n\n// 5. Vacuum\nIF Q_Vacuum THEN\n    rTarget := 0.3;\n    IF (S_Contact OR xCarry) AND NOT xFltLeak AND (xExtVacuum OR NOT xExtAxes) THEN\n        rTarget := 1.0;\n    END_IF\n    rVacuum := rVacuum + (rTarget - rVacuum) * T_STEP / 0.15;\nELSIF Q_BlowOff THEN\n    rVacuum := rVacuum - rVacuum * T_STEP / 0.08;\nELSE\n    rVacuum := rVacuum - rVacuum * T_STEP / 0.3;\nEND_IF\nS_Vacuum := rVacuum > 0.7;\n\nIF NOT xCarry AND S_Vacuum AND S_Contact AND rX \u003c 0.1 AND xRowOnBelt THEN\n    // The row leaves the belt\n    xCarry := TRUE;\n    FOR i := 1 TO iBoxes - BOXES_PER_ROW DO\n        arBox[i] := arBox[i + BOXES_PER_ROW];\n    END_FOR\n    iBoxes := iBoxes - BOXES_PER_ROW;\nELSIF xCarry AND rVacuum \u003c 0.5 THEN\n    xCarry := FALSE;\n    IF S_Contact AND iSlot > 0 THEN\n        aiStack[MAX(1, iSlot)] := aiStack[MAX(1, iSlot)] + 1;\n    ELSE\n        iDropped := iDropped + 1;\n    END_IF\nEND_IF\n\n// 6. Pallet conveyor\nIF NOT xPallet AND NOT xFltNoPallet THEN\n    xPallet := TRUE;\n    rPallet := -3.2;                      // empty pallets arrive below the infeed belt\n    FOR i := 1 TO 4 DO\n        aiStack[i] := 0;\n    END_FOR\nEND_IF\nIF xPallet AND NOT xFltPallet THEN\n    IF Q_PalletFwd THEN\n        rNew := rPallet + 0.5 * T_STEP;\n        FOR i := 1 TO 4 DO\n            IF Q_Stopper[i] AND rPallet \u003c= arStop[i] + 0.0001 AND rNew > arStop[i] THEN\n                rNew := arStop[i];\n            END_IF\n        END_FOR\n        rPallet := rNew;\n    ELSIF Q_PalletRev THEN\n        rPallet := MAX(-3.2, rPallet - 0.5 * T_STEP);\n    END_IF\n    IF rPallet > 2.4 THEN\n        xPallet := FALSE;\n    END_IF\nEND_IF\nS_PalletHome := xPallet AND ABS(rPallet + 0.6) \u003c 0.015;\nS_PalletExit := xPallet AND rPallet >= 1.4 AND rPallet \u003c= 2.2;\nFOR i := 1 TO 4 DO\n    S_PalletStop[i] := xPallet AND Q_Stopper[i] AND ABS(rPallet - arStop[i]) \u003c 0.002;\nEND_FOR\nEND_PROGRAM\n"});
+})();
+</script>
+</body>
+</html>

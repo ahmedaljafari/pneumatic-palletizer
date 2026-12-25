@@ -1,0 +1,2270 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<project xmlns="http://www.plcopen.org/xml/tc6_0200">
+  <fileHeader companyName="" productName="CODESYS" productVersion="CODESYS V3.5 SP11 Patch 4" creationDateTime="2026-12-25T17:36:37.3091123" />
+  <contentHeader name="Palletizer.project" modificationDateTime="2026-12-25T17:36:37.128196">
+    <coordinateInfo>
+      <fbd>
+        <scaling x="1" y="1" />
+      </fbd>
+      <ld>
+        <scaling x="1" y="1" />
+      </ld>
+      <sfc>
+        <scaling x="1" y="1" />
+      </sfc>
+    </coordinateInfo>
+    <addData>
+      <data name="http://www.3s-software.com/plcopenxml/projectinformation" handleUnknown="implementation">
+        <ProjectInformation />
+      </data>
+    </addData>
+  </contentHeader>
+  <types>
+    <dataTypes />
+    <pous />
+  </types>
+  <instances>
+    <configurations />
+  </instances>
+  <addData>
+    <data name="http://www.3s-software.com/plcopenxml/application" handleUnknown="implementation">
+      <resource name="Application">
+        <task name="MainTask" interval="PT0.02S" priority="1">
+          <pouInstance name="PRG_FluidSIM" typeName="">
+            <documentation>
+              <xhtml xmlns="http://www.w3.org/1999/xhtml" />
+            </documentation>
+          </pouInstance>
+          <pouInstance name="PLC_PRG" typeName="">
+            <documentation>
+              <xhtml xmlns="http://www.w3.org/1999/xhtml" />
+            </documentation>
+          </pouInstance>
+          <addData>
+            <data name="http://www.3s-software.com/plcopenxml/tasksettings" handleUnknown="implementation">
+              <TaskSettings KindOfTask="Cyclic" Interval="20" IntervalUnit="ms" WithinSPSTimeSlicing="true">
+                <Watchdog Enabled="false" TimeUnit="ms" Sensitivity="1" />
+              </TaskSettings>
+            </data>
+          </addData>
+        </task>
+        <globalVars name="GVL_Const" constant="true">
+          <variable name="MODE_STOPPED">
+            <type>
+              <INT />
+            </type>
+            <initialValue>
+              <simpleValue value="0" />
+            </initialValue>
+            <documentation>
+              <xhtml xmlns="http://www.w3.org/1999/xhtml"> Operating modes</xhtml>
+            </documentation>
+          </variable>
+          <variable name="MODE_RUNNING">
+            <type>
+              <INT />
+            </type>
+            <initialValue>
+              <simpleValue value="1" />
+            </initialValue>
+          </variable>
+          <variable name="MODE_STOPPING">
+            <type>
+              <INT />
+            </type>
+            <initialValue>
+              <simpleValue value="2" />
+            </initialValue>
+            <documentation>
+              <xhtml xmlns="http://www.w3.org/1999/xhtml"> finishes the current row, then stops</xhtml>
+            </documentation>
+          </variable>
+          <variable name="MODE_ALARM">
+            <type>
+              <INT />
+            </type>
+            <initialValue>
+              <simpleValue value="3" />
+            </initialValue>
+            <documentation>
+              <xhtml xmlns="http://www.w3.org/1999/xhtml"> motion frozen, a held row stays on the cups</xhtml>
+            </documentation>
+          </variable>
+          <variable name="GS_RETURN">
+            <type>
+              <INT />
+            </type>
+            <initialValue>
+              <simpleValue value="0" />
+            </initialValue>
+            <documentation>
+              <xhtml xmlns="http://www.w3.org/1999/xhtml"> power-up and recovery: lift up, then drive to pick</xhtml>
+            </documentation>
+          </variable>
+          <variable name="GS_IDLE">
+            <type>
+              <INT />
+            </type>
+            <initialValue>
+              <simpleValue value="10" />
+            </initialValue>
+          </variable>
+          <variable name="GS_PICK_DOWN">
+            <type>
+              <INT />
+            </type>
+            <initialValue>
+              <simpleValue value="20" />
+            </initialValue>
+          </variable>
+          <variable name="GS_GRIP">
+            <type>
+              <INT />
+            </type>
+            <initialValue>
+              <simpleValue value="30" />
+            </initialValue>
+          </variable>
+          <variable name="GS_PICK_UP">
+            <type>
+              <INT />
+            </type>
+            <initialValue>
+              <simpleValue value="40" />
+            </initialValue>
+          </variable>
+          <variable name="GS_WAIT_PALLET">
+            <type>
+              <INT />
+            </type>
+            <initialValue>
+              <simpleValue value="50" />
+            </initialValue>
+          </variable>
+          <variable name="GS_TO_PLACE">
+            <type>
+              <INT />
+            </type>
+            <initialValue>
+              <simpleValue value="60" />
+            </initialValue>
+          </variable>
+          <variable name="GS_PLACE_DOWN">
+            <type>
+              <INT />
+            </type>
+            <initialValue>
+              <simpleValue value="70" />
+            </initialValue>
+          </variable>
+          <variable name="GS_RELEASE">
+            <type>
+              <INT />
+            </type>
+            <initialValue>
+              <simpleValue value="80" />
+            </initialValue>
+          </variable>
+          <variable name="GS_PLACE_UP">
+            <type>
+              <INT />
+            </type>
+            <initialValue>
+              <simpleValue value="90" />
+            </initialValue>
+          </variable>
+          <variable name="PS_INDEX">
+            <type>
+              <INT />
+            </type>
+            <initialValue>
+              <simpleValue value="0" />
+            </initialValue>
+            <documentation>
+              <xhtml xmlns="http://www.w3.org/1999/xhtml"> forward against the stopper of the current row</xhtml>
+            </documentation>
+          </variable>
+          <variable name="PS_READY">
+            <type>
+              <INT />
+            </type>
+            <initialValue>
+              <simpleValue value="10" />
+            </initialValue>
+          </variable>
+          <variable name="PS_REWIND">
+            <type>
+              <INT />
+            </type>
+            <initialValue>
+              <simpleValue value="20" />
+            </initialValue>
+            <documentation>
+              <xhtml xmlns="http://www.w3.org/1999/xhtml"> back to home, a new layer starts at row 1</xhtml>
+            </documentation>
+          </variable>
+          <variable name="PS_EJECT">
+            <type>
+              <INT />
+            </type>
+            <initialValue>
+              <simpleValue value="30" />
+            </initialValue>
+          </variable>
+          <variable name="PS_LEAVE">
+            <type>
+              <INT />
+            </type>
+            <initialValue>
+              <simpleValue value="40" />
+            </initialValue>
+          </variable>
+          <variable name="AL_NONE">
+            <type>
+              <INT />
+            </type>
+            <initialValue>
+              <simpleValue value="0" />
+            </initialValue>
+            <documentation>
+              <xhtml xmlns="http://www.w3.org/1999/xhtml"> Alarms, the first one is latched</xhtml>
+            </documentation>
+          </variable>
+          <variable name="AL_ESTOP">
+            <type>
+              <INT />
+            </type>
+            <initialValue>
+              <simpleValue value="1" />
+            </initialValue>
+          </variable>
+          <variable name="AL_LIFT">
+            <type>
+              <INT />
+            </type>
+            <initialValue>
+              <simpleValue value="2" />
+            </initialValue>
+          </variable>
+          <variable name="AL_GANTRY">
+            <type>
+              <INT />
+            </type>
+            <initialValue>
+              <simpleValue value="3" />
+            </initialValue>
+          </variable>
+          <variable name="AL_VACUUM">
+            <type>
+              <INT />
+            </type>
+            <initialValue>
+              <simpleValue value="4" />
+            </initialValue>
+            <documentation>
+              <xhtml xmlns="http://www.w3.org/1999/xhtml"> vacuum not built up or not released in time</xhtml>
+            </documentation>
+          </variable>
+          <variable name="AL_ROW_LOST">
+            <type>
+              <INT />
+            </type>
+            <initialValue>
+              <simpleValue value="5" />
+            </initialValue>
+            <documentation>
+              <xhtml xmlns="http://www.w3.org/1999/xhtml"> vacuum lost while carrying a row</xhtml>
+            </documentation>
+          </variable>
+          <variable name="AL_PALLET">
+            <type>
+              <INT />
+            </type>
+            <initialValue>
+              <simpleValue value="6" />
+            </initialValue>
+          </variable>
+          <variable name="BOXES_PER_ROW">
+            <type>
+              <INT />
+            </type>
+            <initialValue>
+              <simpleValue value="5" />
+            </initialValue>
+          </variable>
+          <variable name="MAX_ROWS">
+            <type>
+              <INT />
+            </type>
+            <initialValue>
+              <simpleValue value="4" />
+            </initialValue>
+            <documentation>
+              <xhtml xmlns="http://www.w3.org/1999/xhtml"> one pneumatic stopper per row</xhtml>
+            </documentation>
+          </variable>
+          <variable name="MAX_LAYERS">
+            <type>
+              <INT />
+            </type>
+            <initialValue>
+              <simpleValue value="3" />
+            </initialValue>
+          </variable>
+          <addData>
+            <data name="http://www.3s-software.com/plcopenxml/interfaceasplaintext" handleUnknown="implementation">
+              <InterfaceAsPlainText>
+                <xhtml xmlns="http://www.w3.org/1999/xhtml">(* State, mode and alarm codes. Shared by the PLC program, the tests and the 3D view. *)
+VAR_GLOBAL CONSTANT
+    // Operating modes
+    MODE_STOPPED   : INT := 0;
+    MODE_RUNNING   : INT := 1;
+    MODE_STOPPING  : INT := 2;    // finishes the current row, then stops
+    MODE_ALARM     : INT := 3;    // motion frozen, a held row stays on the cups
+
+    // Gantry steps
+    GS_RETURN      : INT := 0;    // power-up and recovery: lift up, then drive to pick
+    GS_IDLE        : INT := 10;
+    GS_PICK_DOWN   : INT := 20;
+    GS_GRIP        : INT := 30;
+    GS_PICK_UP     : INT := 40;
+    GS_WAIT_PALLET : INT := 50;
+    GS_TO_PLACE    : INT := 60;
+    GS_PLACE_DOWN  : INT := 70;
+    GS_RELEASE     : INT := 80;
+    GS_PLACE_UP    : INT := 90;
+
+    // Pallet states
+    PS_INDEX       : INT := 0;    // forward against the stopper of the current row
+    PS_READY       : INT := 10;
+    PS_REWIND      : INT := 20;   // back to home, a new layer starts at row 1
+    PS_EJECT       : INT := 30;
+    PS_LEAVE       : INT := 40;
+
+    // Alarms, the first one is latched
+    AL_NONE        : INT := 0;
+    AL_ESTOP       : INT := 1;
+    AL_LIFT        : INT := 2;
+    AL_GANTRY      : INT := 3;
+    AL_VACUUM      : INT := 4;    // vacuum not built up or not released in time
+    AL_ROW_LOST    : INT := 5;    // vacuum lost while carrying a row
+    AL_PALLET      : INT := 6;
+
+    BOXES_PER_ROW  : INT := 5;
+    MAX_ROWS       : INT := 4;    // one pneumatic stopper per row
+    MAX_LAYERS     : INT := 3;
+END_VAR
+</xhtml>
+              </InterfaceAsPlainText>
+            </data>
+          </addData>
+          <documentation>
+            <xhtml xmlns="http://www.w3.org/1999/xhtml"> State, mode and alarm codes. Shared by the PLC program, the tests and the 3D view. </xhtml>
+          </documentation>
+        </globalVars>
+        <globalVars name="GVL_HMI">
+          <variable name="iSetRows">
+            <type>
+              <INT />
+            </type>
+            <initialValue>
+              <simpleValue value="4" />
+            </initialValue>
+            <documentation>
+              <xhtml xmlns="http://www.w3.org/1999/xhtml"> rows per layer, 1..MAX_ROWS</xhtml>
+            </documentation>
+          </variable>
+          <variable name="iSetLayers">
+            <type>
+              <INT />
+            </type>
+            <initialValue>
+              <simpleValue value="2" />
+            </initialValue>
+            <documentation>
+              <xhtml xmlns="http://www.w3.org/1999/xhtml"> layers per pallet, 1..MAX_LAYERS</xhtml>
+            </documentation>
+          </variable>
+          <variable name="iSetBatch">
+            <type>
+              <INT />
+            </type>
+            <initialValue>
+              <simpleValue value="0" />
+            </initialValue>
+            <documentation>
+              <xhtml xmlns="http://www.w3.org/1999/xhtml"> pallets per batch, 0 = endless</xhtml>
+            </documentation>
+          </variable>
+          <variable name="iMode">
+            <type>
+              <INT />
+            </type>
+            <initialValue>
+              <simpleValue value="0" />
+            </initialValue>
+          </variable>
+          <variable name="iAlarm">
+            <type>
+              <INT />
+            </type>
+            <initialValue>
+              <simpleValue value="0" />
+            </initialValue>
+          </variable>
+          <variable name="iPalletsDone">
+            <type>
+              <INT />
+            </type>
+            <initialValue>
+              <simpleValue value="0" />
+            </initialValue>
+          </variable>
+          <variable name="iRowsPlaced">
+            <type>
+              <INT />
+            </type>
+            <initialValue>
+              <simpleValue value="0" />
+            </initialValue>
+          </variable>
+          <variable name="xBatchDone">
+            <type>
+              <BOOL />
+            </type>
+          </variable>
+          <variable name="tStepLimit">
+            <type>
+              <TIME />
+            </type>
+            <initialValue>
+              <simpleValue value="TIME#6s0ms" />
+            </initialValue>
+            <documentation>
+              <xhtml xmlns="http://www.w3.org/1999/xhtml"> longest time for one gantry step</xhtml>
+            </documentation>
+          </variable>
+          <variable name="xSimulation">
+            <type>
+              <BOOL />
+            </type>
+            <initialValue>
+              <simpleValue value="TRUE" />
+            </initialValue>
+            <documentation>
+              <xhtml xmlns="http://www.w3.org/1999/xhtml"> TRUE: PRG_Plant drives the sensors</xhtml>
+            </documentation>
+          </variable>
+          <addData>
+            <data name="http://www.3s-software.com/plcopenxml/interfaceasplaintext" handleUnknown="implementation">
+              <InterfaceAsPlainText>
+                <xhtml xmlns="http://www.w3.org/1999/xhtml">(* Recipe and status. *)
+VAR_GLOBAL
+    iSetRows     : INT := 4;     // rows per layer, 1..MAX_ROWS
+    iSetLayers   : INT := 2;     // layers per pallet, 1..MAX_LAYERS
+    iSetBatch    : INT := 0;     // pallets per batch, 0 = endless
+
+    iMode        : INT := 0;
+    iAlarm       : INT := 0;
+    iPalletsDone : INT := 0;
+    iRowsPlaced  : INT := 0;
+    xBatchDone   : BOOL;
+    tStepLimit   : TIME := T#6S; // longest time for one gantry step
+
+    xSimulation  : BOOL := TRUE; // TRUE: PRG_Plant drives the sensors
+END_VAR
+</xhtml>
+              </InterfaceAsPlainText>
+            </data>
+          </addData>
+          <documentation>
+            <xhtml xmlns="http://www.w3.org/1999/xhtml"> Recipe and status. </xhtml>
+          </documentation>
+        </globalVars>
+        <globalVars name="GVL_IO">
+          <variable name="I_Start">
+            <type>
+              <BOOL />
+            </type>
+            <documentation>
+              <xhtml xmlns="http://www.w3.org/1999/xhtml"> Operator panel</xhtml>
+            </documentation>
+          </variable>
+          <variable name="I_Stop">
+            <type>
+              <BOOL />
+            </type>
+          </variable>
+          <variable name="I_Reset">
+            <type>
+              <BOOL />
+            </type>
+          </variable>
+          <variable name="I_EStopOK">
+            <type>
+              <BOOL />
+            </type>
+            <initialValue>
+              <simpleValue value="TRUE" />
+            </initialValue>
+            <documentation>
+              <xhtml xmlns="http://www.w3.org/1999/xhtml"> normally closed, FALSE = pressed</xhtml>
+            </documentation>
+          </variable>
+          <variable name="B_RowFront">
+            <type>
+              <BOOL />
+            </type>
+            <documentation>
+              <xhtml xmlns="http://www.w3.org/1999/xhtml"> box at the end of the infeed belt</xhtml>
+            </documentation>
+          </variable>
+          <variable name="B_RowRear">
+            <type>
+              <BOOL />
+            </type>
+            <documentation>
+              <xhtml xmlns="http://www.w3.org/1999/xhtml"> box at the last place of the row</xhtml>
+            </documentation>
+          </variable>
+          <variable name="S_GantryPick">
+            <type>
+              <BOOL />
+            </type>
+          </variable>
+          <variable name="S_GantryPlace">
+            <type>
+              <BOOL />
+            </type>
+          </variable>
+          <variable name="S_LiftUp">
+            <type>
+              <BOOL />
+            </type>
+          </variable>
+          <variable name="S_Contact">
+            <type>
+              <BOOL />
+            </type>
+            <documentation>
+              <xhtml xmlns="http://www.w3.org/1999/xhtml"> cup carrier compressed: load is resting</xhtml>
+            </documentation>
+          </variable>
+          <variable name="S_Vacuum">
+            <type>
+              <BOOL />
+            </type>
+            <documentation>
+              <xhtml xmlns="http://www.w3.org/1999/xhtml"> vacuum switch</xhtml>
+            </documentation>
+          </variable>
+          <variable name="S_PalletHome">
+            <type>
+              <BOOL />
+            </type>
+          </variable>
+          <variable name="S_PalletStop">
+            <type>
+              <array>
+                <dimension lower="1" upper="4" />
+                <baseType>
+                  <BOOL />
+                </baseType>
+              </array>
+            </type>
+            <documentation>
+              <xhtml xmlns="http://www.w3.org/1999/xhtml"> pallet rests against stopper i</xhtml>
+            </documentation>
+          </variable>
+          <variable name="S_PalletExit">
+            <type>
+              <BOOL />
+            </type>
+          </variable>
+          <variable name="Q_Belt">
+            <type>
+              <BOOL />
+            </type>
+            <documentation>
+              <xhtml xmlns="http://www.w3.org/1999/xhtml"> Actuators</xhtml>
+            </documentation>
+          </variable>
+          <variable name="Q_Clamp">
+            <type>
+              <BOOL />
+            </type>
+            <documentation>
+              <xhtml xmlns="http://www.w3.org/1999/xhtml"> holds back the box behind the row</xhtml>
+            </documentation>
+          </variable>
+          <variable name="Q_ToPlace">
+            <type>
+              <BOOL />
+            </type>
+            <documentation>
+              <xhtml xmlns="http://www.w3.org/1999/xhtml"> 5/3 closed-centre valve: both off = hold</xhtml>
+            </documentation>
+          </variable>
+          <variable name="Q_ToPick">
+            <type>
+              <BOOL />
+            </type>
+          </variable>
+          <variable name="Q_LiftDown">
+            <type>
+              <BOOL />
+            </type>
+            <documentation>
+              <xhtml xmlns="http://www.w3.org/1999/xhtml"> 5/3 closed-centre valve: both off = hold</xhtml>
+            </documentation>
+          </variable>
+          <variable name="Q_LiftUp">
+            <type>
+              <BOOL />
+            </type>
+          </variable>
+          <variable name="Q_Vacuum">
+            <type>
+              <BOOL />
+            </type>
+          </variable>
+          <variable name="Q_BlowOff">
+            <type>
+              <BOOL />
+            </type>
+          </variable>
+          <variable name="Q_PalletFwd">
+            <type>
+              <BOOL />
+            </type>
+          </variable>
+          <variable name="Q_PalletRev">
+            <type>
+              <BOOL />
+            </type>
+          </variable>
+          <variable name="Q_Stopper">
+            <type>
+              <array>
+                <dimension lower="1" upper="4" />
+                <baseType>
+                  <BOOL />
+                </baseType>
+              </array>
+            </type>
+          </variable>
+          <variable name="Q_LampRun">
+            <type>
+              <BOOL />
+            </type>
+          </variable>
+          <variable name="Q_LampAlarm">
+            <type>
+              <BOOL />
+            </type>
+            <documentation>
+              <xhtml xmlns="http://www.w3.org/1999/xhtml"> flashing</xhtml>
+            </documentation>
+          </variable>
+          <variable name="Q_LampDone">
+            <type>
+              <BOOL />
+            </type>
+            <documentation>
+              <xhtml xmlns="http://www.w3.org/1999/xhtml"> batch complete</xhtml>
+            </documentation>
+          </variable>
+          <addData>
+            <data name="http://www.3s-software.com/plcopenxml/interfaceasplaintext" handleUnknown="implementation">
+              <InterfaceAsPlainText>
+                <xhtml xmlns="http://www.w3.org/1999/xhtml">(* Process image. On a real machine these variables are mapped to the I/O modules. *)
+VAR_GLOBAL
+    // Operator panel
+    I_Start       : BOOL;
+    I_Stop        : BOOL;
+    I_Reset       : BOOL;
+    I_EStopOK     : BOOL := TRUE;            // normally closed, FALSE = pressed
+
+    // Sensors
+    B_RowFront    : BOOL;                    // box at the end of the infeed belt
+    B_RowRear     : BOOL;                    // box at the last place of the row
+    S_GantryPick  : BOOL;
+    S_GantryPlace : BOOL;
+    S_LiftUp      : BOOL;
+    S_Contact     : BOOL;                    // cup carrier compressed: load is resting
+    S_Vacuum      : BOOL;                    // vacuum switch
+    S_PalletHome  : BOOL;
+    S_PalletStop  : ARRAY[1..4] OF BOOL;     // pallet rests against stopper i
+    S_PalletExit  : BOOL;
+
+    // Actuators
+    Q_Belt        : BOOL;
+    Q_Clamp       : BOOL;                    // holds back the box behind the row
+    Q_ToPlace     : BOOL;                    // 5/3 closed-centre valve: both off = hold
+    Q_ToPick      : BOOL;
+    Q_LiftDown    : BOOL;                    // 5/3 closed-centre valve: both off = hold
+    Q_LiftUp      : BOOL;
+    Q_Vacuum      : BOOL;
+    Q_BlowOff     : BOOL;
+    Q_PalletFwd   : BOOL;
+    Q_PalletRev   : BOOL;
+    Q_Stopper     : ARRAY[1..4] OF BOOL;
+    Q_LampRun     : BOOL;
+    Q_LampAlarm   : BOOL;                    // flashing
+    Q_LampDone    : BOOL;                    // batch complete
+END_VAR
+</xhtml>
+              </InterfaceAsPlainText>
+            </data>
+          </addData>
+          <documentation>
+            <xhtml xmlns="http://www.w3.org/1999/xhtml"> Process image. On a real machine these variables are mapped to the I/O modules. </xhtml>
+          </documentation>
+        </globalVars>
+        <globalVars name="GVL_Sim">
+          <variable name="xFltLeak">
+            <type>
+              <BOOL />
+            </type>
+            <documentation>
+              <xhtml xmlns="http://www.w3.org/1999/xhtml"> suction cups leak</xhtml>
+            </documentation>
+          </variable>
+          <variable name="xFltGantry">
+            <type>
+              <BOOL />
+            </type>
+            <documentation>
+              <xhtml xmlns="http://www.w3.org/1999/xhtml"> horizontal axis is stuck</xhtml>
+            </documentation>
+          </variable>
+          <variable name="xFltLift">
+            <type>
+              <BOOL />
+            </type>
+            <documentation>
+              <xhtml xmlns="http://www.w3.org/1999/xhtml"> lift is stuck</xhtml>
+            </documentation>
+          </variable>
+          <variable name="xFltPallet">
+            <type>
+              <BOOL />
+            </type>
+            <documentation>
+              <xhtml xmlns="http://www.w3.org/1999/xhtml"> pallet conveyor is jammed</xhtml>
+            </documentation>
+          </variable>
+          <variable name="xFltNoBoxes">
+            <type>
+              <BOOL />
+            </type>
+            <documentation>
+              <xhtml xmlns="http://www.w3.org/1999/xhtml"> no product</xhtml>
+            </documentation>
+          </variable>
+          <variable name="xFltNoPallet">
+            <type>
+              <BOOL />
+            </type>
+            <documentation>
+              <xhtml xmlns="http://www.w3.org/1999/xhtml"> pallet magazine is empty</xhtml>
+            </documentation>
+          </variable>
+          <variable name="xExtAxes">
+            <type>
+              <BOOL />
+            </type>
+            <documentation>
+              <xhtml xmlns="http://www.w3.org/1999/xhtml"> TRUE: positions and vacuum come from a pneumatic simulation, not from the model</xhtml>
+            </documentation>
+          </variable>
+          <variable name="rExtX">
+            <type>
+              <REAL />
+            </type>
+            <initialValue>
+              <simpleValue value="0.0" />
+            </initialValue>
+          </variable>
+          <variable name="rExtZ">
+            <type>
+              <REAL />
+            </type>
+            <initialValue>
+              <simpleValue value="1.45" />
+            </initialValue>
+          </variable>
+          <variable name="xExtVacuum">
+            <type>
+              <BOOL />
+            </type>
+          </variable>
+          <addData>
+            <data name="http://www.3s-software.com/plcopenxml/interfaceasplaintext" handleUnknown="implementation">
+              <InterfaceAsPlainText>
+                <xhtml xmlns="http://www.w3.org/1999/xhtml">(* Fault injection and external axes for the plant model. *)
+VAR_GLOBAL
+    xFltLeak     : BOOL;     // suction cups leak
+    xFltGantry   : BOOL;     // horizontal axis is stuck
+    xFltLift     : BOOL;     // lift is stuck
+    xFltPallet   : BOOL;     // pallet conveyor is jammed
+    xFltNoBoxes  : BOOL;     // no product
+    xFltNoPallet : BOOL;     // pallet magazine is empty
+
+    // TRUE: positions and vacuum come from a pneumatic simulation, not from the model
+    xExtAxes     : BOOL;
+    rExtX        : REAL := 0.0;
+    rExtZ        : REAL := 1.45;
+    xExtVacuum   : BOOL;
+END_VAR
+</xhtml>
+              </InterfaceAsPlainText>
+            </data>
+          </addData>
+          <documentation>
+            <xhtml xmlns="http://www.w3.org/1999/xhtml"> Fault injection and external axes for the plant model. </xhtml>
+          </documentation>
+        </globalVars>
+        <globalVars name="GVL_FluidSIM">
+          <variable name="bFromFluid1">
+            <type>
+              <BYTE />
+            </type>
+            <addData>
+              <data name="http://www.3s-software.com/plcopenxml/attributes" handleUnknown="implementation">
+                <Attributes>
+                  <Attribute Name="symbol" Value="readwrite" />
+                </Attributes>
+              </data>
+            </addData>
+          </variable>
+          <variable name="bFromFluid2">
+            <type>
+              <BYTE />
+            </type>
+            <addData>
+              <data name="http://www.3s-software.com/plcopenxml/attributes" handleUnknown="implementation">
+                <Attributes>
+                  <Attribute Name="symbol" Value="readwrite" />
+                </Attributes>
+              </data>
+            </addData>
+          </variable>
+          <variable name="bToFluid1">
+            <type>
+              <BYTE />
+            </type>
+            <addData>
+              <data name="http://www.3s-software.com/plcopenxml/attributes" handleUnknown="implementation">
+                <Attributes>
+                  <Attribute Name="symbol" Value="read" />
+                </Attributes>
+              </data>
+            </addData>
+          </variable>
+          <variable name="bToFluid2">
+            <type>
+              <BYTE />
+            </type>
+            <addData>
+              <data name="http://www.3s-software.com/plcopenxml/attributes" handleUnknown="implementation">
+                <Attributes>
+                  <Attribute Name="symbol" Value="read" />
+                </Attributes>
+              </data>
+            </addData>
+          </variable>
+          <addData>
+            <data name="http://www.3s-software.com/plcopenxml/interfaceasplaintext" handleUnknown="implementation">
+              <InterfaceAsPlainText>
+                <xhtml xmlns="http://www.w3.org/1999/xhtml">(* Link to FluidSIM over OPC. One bit per signal, see PRG_FluidSIM. *)
+VAR_GLOBAL
+    {attribute 'symbol' := 'readwrite'}
+    bFromFluid1 : BYTE;
+    {attribute 'symbol' := 'readwrite'}
+    bFromFluid2 : BYTE;
+    {attribute 'symbol' := 'read'}
+    bToFluid1   : BYTE;
+    {attribute 'symbol' := 'read'}
+    bToFluid2   : BYTE;
+END_VAR
+</xhtml>
+              </InterfaceAsPlainText>
+            </data>
+          </addData>
+          <documentation>
+            <xhtml xmlns="http://www.w3.org/1999/xhtml"> Link to FluidSIM over OPC. One bit per signal, see PRG_FluidSIM. </xhtml>
+          </documentation>
+        </globalVars>
+        <addData>
+          <data name="http://www.3s-software.com/plcopenxml/pou" handleUnknown="implementation">
+            <pou name="FB_Gantry" pouType="functionBlock">
+              <interface>
+                <inputVars>
+                  <variable name="xEnable">
+                    <type>
+                      <BOOL />
+                    </type>
+                    <documentation>
+                      <xhtml xmlns="http://www.w3.org/1999/xhtml"> FALSE freezes the sequence, the vacuum stays as it is</xhtml>
+                    </documentation>
+                  </variable>
+                  <variable name="xStart">
+                    <type>
+                      <BOOL />
+                    </type>
+                  </variable>
+                  <variable name="xPalletReady">
+                    <type>
+                      <BOOL />
+                    </type>
+                  </variable>
+                </inputVars>
+                <outputVars>
+                  <variable name="xToPlace">
+                    <type>
+                      <BOOL />
+                    </type>
+                  </variable>
+                  <variable name="xToPick">
+                    <type>
+                      <BOOL />
+                    </type>
+                  </variable>
+                  <variable name="xDown">
+                    <type>
+                      <BOOL />
+                    </type>
+                  </variable>
+                  <variable name="xUp">
+                    <type>
+                      <BOOL />
+                    </type>
+                  </variable>
+                  <variable name="xVacuum">
+                    <type>
+                      <BOOL />
+                    </type>
+                  </variable>
+                  <variable name="xBlowOff">
+                    <type>
+                      <BOOL />
+                    </type>
+                  </variable>
+                  <variable name="xRowTaken">
+                    <type>
+                      <BOOL />
+                    </type>
+                    <documentation>
+                      <xhtml xmlns="http://www.w3.org/1999/xhtml"> one scan: the row has left the belt</xhtml>
+                    </documentation>
+                  </variable>
+                  <variable name="xRowPlaced">
+                    <type>
+                      <BOOL />
+                    </type>
+                    <documentation>
+                      <xhtml xmlns="http://www.w3.org/1999/xhtml"> one scan: the row is on the pallet, lift is up</xhtml>
+                    </documentation>
+                  </variable>
+                  <variable name="iStep">
+                    <type>
+                      <INT />
+                    </type>
+                    <initialValue>
+                      <simpleValue value="0" />
+                    </initialValue>
+                  </variable>
+                  <variable name="iAlarm">
+                    <type>
+                      <INT />
+                    </type>
+                  </variable>
+                </outputVars>
+                <localVars>
+                  <variable name="iTimedStep">
+                    <type>
+                      <INT />
+                    </type>
+                    <initialValue>
+                      <simpleValue value="-1" />
+                    </initialValue>
+                  </variable>
+                  <variable name="tonStep">
+                    <type>
+                      <derived name="TON" />
+                    </type>
+                  </variable>
+                  <variable name="tonGrip">
+                    <type>
+                      <derived name="TON" />
+                    </type>
+                  </variable>
+                  <variable name="tonBlow">
+                    <type>
+                      <derived name="TON" />
+                    </type>
+                  </variable>
+                  <variable name="tonLost">
+                    <type>
+                      <derived name="TON" />
+                    </type>
+                  </variable>
+                </localVars>
+                <documentation>
+                  <xhtml xmlns="http://www.w3.org/1999/xhtml"> Pick-and-place sequence of the gantry: horizontal axis, lift and vacuum cups. </xhtml>
+                </documentation>
+              </interface>
+              <body>
+                <ST>
+                  <xhtml xmlns="http://www.w3.org/1999/xhtml">xToPlace   := FALSE;
+xToPick    := FALSE;
+xDown      := FALSE;
+xUp        := FALSE;
+xBlowOff   := FALSE;
+xRowTaken  := FALSE;
+xRowPlaced := FALSE;
+iAlarm     := AL_NONE;
+
+// The step timer restarts on every step change and after a freeze
+tonStep(IN := xEnable AND iStep = iTimedStep AND iStep &lt;&gt; GS_IDLE AND iStep &lt;&gt; GS_WAIT_PALLET, PT := tStepLimit);
+iTimedStep := iStep;
+tonGrip(IN := xEnable AND iStep = GS_GRIP AND S_Vacuum, PT := T#200MS);
+tonBlow(IN := xEnable AND iStep = GS_RELEASE, PT := T#400MS);
+tonLost(IN := xEnable AND iStep &gt;= GS_PICK_UP AND iStep &lt;= GS_PLACE_DOWN AND NOT S_Vacuum, PT := T#100MS);
+
+IF xEnable THEN
+    CASE iStep OF
+        GS_RETURN:
+            xUp     := NOT S_LiftUp;
+            xToPick := S_LiftUp AND NOT S_GantryPick;
+            IF S_LiftUp AND S_GantryPick THEN
+                iStep := GS_IDLE;
+            END_IF
+
+        GS_IDLE:
+            IF xStart THEN
+                iStep := GS_PICK_DOWN;
+            END_IF
+
+        GS_PICK_DOWN:
+            xDown := NOT S_Contact;
+            IF S_Contact THEN
+                iStep := GS_GRIP;
+            END_IF
+
+        GS_GRIP:
+            xVacuum := TRUE;
+            IF tonGrip.Q THEN
+                iStep := GS_PICK_UP;
+            END_IF
+
+        GS_PICK_UP:
+            xUp := NOT S_LiftUp;
+            IF S_LiftUp THEN
+                xRowTaken := TRUE;
+                iStep := GS_WAIT_PALLET;
+            END_IF
+
+        GS_WAIT_PALLET:
+            IF xPalletReady THEN
+                iStep := GS_TO_PLACE;
+            END_IF
+
+        GS_TO_PLACE:
+            xToPlace := NOT S_GantryPlace;
+            IF S_GantryPlace THEN
+                iStep := GS_PLACE_DOWN;
+            END_IF
+
+        GS_PLACE_DOWN:
+            xDown := xPalletReady AND NOT S_Contact;
+            IF S_Contact THEN
+                iStep := GS_RELEASE;
+            END_IF
+
+        GS_RELEASE:
+            xVacuum  := FALSE;
+            xBlowOff := TRUE;
+            IF tonBlow.Q AND NOT S_Vacuum THEN
+                iStep := GS_PLACE_UP;
+            END_IF
+
+        GS_PLACE_UP:
+            xUp := NOT S_LiftUp;
+            IF S_LiftUp THEN
+                xRowPlaced := TRUE;
+                iStep := GS_RETURN;
+            END_IF
+    END_CASE
+
+    // Supervision
+    IF tonLost.Q THEN
+        // The boxes are gone: ask for a new row and start over
+        iAlarm    := AL_ROW_LOST;
+        xVacuum   := FALSE;
+        xRowTaken := TRUE;
+        iStep     := GS_RETURN;
+    ELSIF tonStep.Q THEN
+        CASE iStep OF
+            GS_PICK_DOWN, GS_PICK_UP, GS_PLACE_DOWN, GS_PLACE_UP:
+                iAlarm := AL_LIFT;
+            GS_TO_PLACE:
+                iAlarm := AL_GANTRY;
+            GS_GRIP:
+                iAlarm  := AL_VACUUM;
+                xVacuum := FALSE;
+                iStep   := GS_RETURN;    // the row is still on the belt: try again
+            GS_RELEASE:
+                iAlarm := AL_VACUUM;
+            GS_RETURN:
+                IF S_LiftUp THEN
+                    iAlarm := AL_GANTRY;
+                ELSE
+                    iAlarm := AL_LIFT;
+                END_IF
+        END_CASE
+    END_IF
+END_IF
+</xhtml>
+                </ST>
+              </body>
+              <addData>
+                <data name="http://www.3s-software.com/plcopenxml/interfaceasplaintext" handleUnknown="implementation">
+                  <InterfaceAsPlainText>
+                    <xhtml xmlns="http://www.w3.org/1999/xhtml">(* Pick-and-place sequence of the gantry: horizontal axis, lift and vacuum cups. *)
+FUNCTION_BLOCK FB_Gantry
+VAR_INPUT
+    xEnable      : BOOL;     // FALSE freezes the sequence, the vacuum stays as it is
+    xStart       : BOOL;
+    xPalletReady : BOOL;
+END_VAR
+VAR_OUTPUT
+    xToPlace   : BOOL;
+    xToPick    : BOOL;
+    xDown      : BOOL;
+    xUp        : BOOL;
+    xVacuum    : BOOL;
+    xBlowOff   : BOOL;
+    xRowTaken  : BOOL;       // one scan: the row has left the belt
+    xRowPlaced : BOOL;       // one scan: the row is on the pallet, lift is up
+    iStep      : INT := 0;
+    iAlarm     : INT;
+END_VAR
+VAR
+    iTimedStep : INT := -1;
+    tonStep    : TON;
+    tonGrip    : TON;
+    tonBlow    : TON;
+    tonLost    : TON;
+END_VAR
+</xhtml>
+                  </InterfaceAsPlainText>
+                </data>
+              </addData>
+            </pou>
+          </data>
+          <data name="http://www.3s-software.com/plcopenxml/pou" handleUnknown="implementation">
+            <pou name="FB_Infeed" pouType="functionBlock">
+              <interface>
+                <inputVars>
+                  <variable name="xEnable">
+                    <type>
+                      <BOOL />
+                    </type>
+                  </variable>
+                  <variable name="xRowTaken">
+                    <type>
+                      <BOOL />
+                    </type>
+                  </variable>
+                </inputVars>
+                <outputVars>
+                  <variable name="xBelt">
+                    <type>
+                      <BOOL />
+                    </type>
+                  </variable>
+                  <variable name="xClamp">
+                    <type>
+                      <BOOL />
+                    </type>
+                  </variable>
+                  <variable name="xRowReady">
+                    <type>
+                      <BOOL />
+                    </type>
+                  </variable>
+                </outputVars>
+                <localVars>
+                  <variable name="tonSettled">
+                    <type>
+                      <derived name="TON" />
+                    </type>
+                  </variable>
+                </localVars>
+                <documentation>
+                  <xhtml xmlns="http://www.w3.org/1999/xhtml"> Collects a row of five boxes against the end stop of the infeed belt. </xhtml>
+                </documentation>
+              </interface>
+              <body>
+                <ST>
+                  <xhtml xmlns="http://www.w3.org/1999/xhtml">// A moving box covers B_RowRear for 0.6 s, a resting one for longer
+tonSettled(IN := xEnable AND B_RowFront AND B_RowRear AND NOT xRowReady, PT := T#800MS);
+IF tonSettled.Q THEN
+    xRowReady := TRUE;
+END_IF
+IF xRowTaken THEN
+    xRowReady := FALSE;
+END_IF
+
+xClamp := xRowReady;
+xBelt  := xEnable AND NOT xRowReady;
+</xhtml>
+                </ST>
+              </body>
+              <addData>
+                <data name="http://www.3s-software.com/plcopenxml/interfaceasplaintext" handleUnknown="implementation">
+                  <InterfaceAsPlainText>
+                    <xhtml xmlns="http://www.w3.org/1999/xhtml">(* Collects a row of five boxes against the end stop of the infeed belt. *)
+FUNCTION_BLOCK FB_Infeed
+VAR_INPUT
+    xEnable   : BOOL;
+    xRowTaken : BOOL;
+END_VAR
+VAR_OUTPUT
+    xBelt     : BOOL;
+    xClamp    : BOOL;
+    xRowReady : BOOL;
+END_VAR
+VAR
+    tonSettled : TON;
+END_VAR
+</xhtml>
+                  </InterfaceAsPlainText>
+                </data>
+              </addData>
+            </pou>
+          </data>
+          <data name="http://www.3s-software.com/plcopenxml/pou" handleUnknown="implementation">
+            <pou name="FB_Pallet" pouType="functionBlock">
+              <interface>
+                <inputVars>
+                  <variable name="xEnable">
+                    <type>
+                      <BOOL />
+                    </type>
+                  </variable>
+                  <variable name="xClear">
+                    <type>
+                      <BOOL />
+                    </type>
+                    <documentation>
+                      <xhtml xmlns="http://www.w3.org/1999/xhtml"> lift is up, the pallet may move</xhtml>
+                    </documentation>
+                  </variable>
+                  <variable name="xRowPlaced">
+                    <type>
+                      <BOOL />
+                    </type>
+                  </variable>
+                  <variable name="iRows">
+                    <type>
+                      <INT />
+                    </type>
+                  </variable>
+                  <variable name="iLayers">
+                    <type>
+                      <INT />
+                    </type>
+                  </variable>
+                </inputVars>
+                <outputVars>
+                  <variable name="xFwd">
+                    <type>
+                      <BOOL />
+                    </type>
+                  </variable>
+                  <variable name="xRev">
+                    <type>
+                      <BOOL />
+                    </type>
+                  </variable>
+                  <variable name="axStopper">
+                    <type>
+                      <array>
+                        <dimension lower="1" upper="4" />
+                        <baseType>
+                          <BOOL />
+                        </baseType>
+                      </array>
+                    </type>
+                  </variable>
+                  <variable name="xReady">
+                    <type>
+                      <BOOL />
+                    </type>
+                  </variable>
+                  <variable name="xPalletDone">
+                    <type>
+                      <BOOL />
+                    </type>
+                    <documentation>
+                      <xhtml xmlns="http://www.w3.org/1999/xhtml"> one scan: a full pallet has left</xhtml>
+                    </documentation>
+                  </variable>
+                  <variable name="iState">
+                    <type>
+                      <INT />
+                    </type>
+                    <initialValue>
+                      <simpleValue value="0" />
+                    </initialValue>
+                  </variable>
+                  <variable name="iRow">
+                    <type>
+                      <INT />
+                    </type>
+                    <initialValue>
+                      <simpleValue value="1" />
+                    </initialValue>
+                  </variable>
+                  <variable name="iLayer">
+                    <type>
+                      <INT />
+                    </type>
+                    <initialValue>
+                      <simpleValue value="1" />
+                    </initialValue>
+                  </variable>
+                  <variable name="iAlarm">
+                    <type>
+                      <INT />
+                    </type>
+                  </variable>
+                </outputVars>
+                <localVars>
+                  <variable name="iTimedState">
+                    <type>
+                      <INT />
+                    </type>
+                    <initialValue>
+                      <simpleValue value="-1" />
+                    </initialValue>
+                  </variable>
+                  <variable name="tonState">
+                    <type>
+                      <derived name="TON" />
+                    </type>
+                  </variable>
+                  <variable name="i">
+                    <type>
+                      <INT />
+                    </type>
+                  </variable>
+                </localVars>
+                <documentation>
+                  <xhtml xmlns="http://www.w3.org/1999/xhtml"> Moves the pallet row by row against the stoppers and exchanges full pallets. </xhtml>
+                </documentation>
+              </interface>
+              <body>
+                <ST>
+                  <xhtml xmlns="http://www.w3.org/1999/xhtml">xFwd        := FALSE;
+xRev        := FALSE;
+xPalletDone := FALSE;
+iAlarm      := AL_NONE;
+
+tonState(IN := xEnable AND xClear AND iState = iTimedState AND iState &lt;&gt; PS_READY, PT := T#10S);
+iTimedState := iState;
+
+IF xEnable THEN
+    CASE iState OF
+        PS_INDEX:
+            xFwd := NOT S_PalletStop[iRow];
+            IF S_PalletStop[iRow] THEN
+                iState := PS_READY;
+            END_IF
+
+        PS_READY:
+            IF xRowPlaced THEN
+                IF iRow &lt; iRows THEN
+                    iRow   := iRow + 1;
+                    iState := PS_INDEX;
+                ELSIF iLayer &lt; iLayers THEN
+                    iRow   := 1;
+                    iLayer := iLayer + 1;
+                    iState := PS_REWIND;
+                ELSE
+                    iState := PS_EJECT;
+                END_IF
+            END_IF
+
+        PS_REWIND:
+            xRev := NOT S_PalletHome;
+            IF S_PalletHome THEN
+                iState := PS_INDEX;
+            END_IF
+
+        PS_EJECT:
+            xFwd := TRUE;
+            IF S_PalletExit THEN
+                iState := PS_LEAVE;
+            END_IF
+
+        PS_LEAVE:
+            xFwd := TRUE;
+            IF NOT S_PalletExit THEN
+                xPalletDone := TRUE;
+                iRow   := 1;
+                iLayer := 1;
+                iState := PS_INDEX;
+            END_IF
+    END_CASE
+
+    IF tonState.Q THEN
+        iAlarm := AL_PALLET;
+    END_IF
+END_IF
+
+// Only the stopper of the current row is raised
+FOR i := 1 TO 4 DO
+    axStopper[i] := i = iRow AND (iState = PS_INDEX OR iState = PS_READY);
+END_FOR
+xReady := iState = PS_READY AND S_PalletStop[iRow];
+
+// Interlock
+xFwd := xFwd AND xClear;
+xRev := xRev AND xClear;
+</xhtml>
+                </ST>
+              </body>
+              <addData>
+                <data name="http://www.3s-software.com/plcopenxml/interfaceasplaintext" handleUnknown="implementation">
+                  <InterfaceAsPlainText>
+                    <xhtml xmlns="http://www.w3.org/1999/xhtml">(* Moves the pallet row by row against the stoppers and exchanges full pallets. *)
+FUNCTION_BLOCK FB_Pallet
+VAR_INPUT
+    xEnable    : BOOL;
+    xClear     : BOOL;       // lift is up, the pallet may move
+    xRowPlaced : BOOL;
+    iRows      : INT;
+    iLayers    : INT;
+END_VAR
+VAR_OUTPUT
+    xFwd        : BOOL;
+    xRev        : BOOL;
+    axStopper   : ARRAY[1..4] OF BOOL;
+    xReady      : BOOL;
+    xPalletDone : BOOL;      // one scan: a full pallet has left
+    iState      : INT := 0;
+    iRow        : INT := 1;
+    iLayer      : INT := 1;
+    iAlarm      : INT;
+END_VAR
+VAR
+    iTimedState : INT := -1;
+    tonState    : TON;
+    i           : INT;
+END_VAR
+</xhtml>
+                  </InterfaceAsPlainText>
+                </data>
+              </addData>
+            </pou>
+          </data>
+          <data name="http://www.3s-software.com/plcopenxml/pou" handleUnknown="implementation">
+            <pou name="PLC_PRG" pouType="program">
+              <interface>
+                <documentation>
+                  <xhtml xmlns="http://www.w3.org/1999/xhtml"> Cyclic task, 20 ms. </xhtml>
+                </documentation>
+              </interface>
+              <body>
+                <ST>
+                  <xhtml xmlns="http://www.w3.org/1999/xhtml">IF xSimulation THEN
+    PRG_Plant();
+END_IF
+PRG_Palletizer();
+</xhtml>
+                </ST>
+              </body>
+              <addData>
+                <data name="http://www.3s-software.com/plcopenxml/interfaceasplaintext" handleUnknown="implementation">
+                  <InterfaceAsPlainText>
+                    <xhtml xmlns="http://www.w3.org/1999/xhtml">(* Cyclic task, 20 ms. *)
+PROGRAM PLC_PRG
+VAR
+END_VAR
+</xhtml>
+                  </InterfaceAsPlainText>
+                </data>
+              </addData>
+            </pou>
+          </data>
+          <data name="http://www.3s-software.com/plcopenxml/pou" handleUnknown="implementation">
+            <pou name="PRG_Palletizer" pouType="program">
+              <interface>
+                <localVars>
+                  <variable name="fbInfeed">
+                    <type>
+                      <derived name="FB_Infeed" />
+                    </type>
+                  </variable>
+                  <variable name="fbGantry">
+                    <type>
+                      <derived name="FB_Gantry" />
+                    </type>
+                  </variable>
+                  <variable name="fbPallet">
+                    <type>
+                      <derived name="FB_Pallet" />
+                    </type>
+                  </variable>
+                  <variable name="rtStart">
+                    <type>
+                      <derived name="R_TRIG" />
+                    </type>
+                  </variable>
+                  <variable name="rtReset">
+                    <type>
+                      <derived name="R_TRIG" />
+                    </type>
+                  </variable>
+                  <variable name="xEnable">
+                    <type>
+                      <BOOL />
+                    </type>
+                  </variable>
+                  <variable name="xLastPallet">
+                    <type>
+                      <BOOL />
+                    </type>
+                  </variable>
+                  <variable name="iRows">
+                    <type>
+                      <INT />
+                    </type>
+                    <initialValue>
+                      <simpleValue value="4" />
+                    </initialValue>
+                  </variable>
+                  <variable name="iLayers">
+                    <type>
+                      <INT />
+                    </type>
+                    <initialValue>
+                      <simpleValue value="2" />
+                    </initialValue>
+                  </variable>
+                  <variable name="iBatch">
+                    <type>
+                      <INT />
+                    </type>
+                    <initialValue>
+                      <simpleValue value="0" />
+                    </initialValue>
+                  </variable>
+                  <variable name="tonLampOn">
+                    <type>
+                      <derived name="TON" />
+                    </type>
+                  </variable>
+                  <variable name="tonLampOff">
+                    <type>
+                      <derived name="TON" />
+                    </type>
+                  </variable>
+                </localVars>
+                <documentation>
+                  <xhtml xmlns="http://www.w3.org/1999/xhtml"> Machine control: modes, alarms, recipe and the handshake between the three stations. </xhtml>
+                </documentation>
+              </interface>
+              <body>
+                <ST>
+                  <xhtml xmlns="http://www.w3.org/1999/xhtml">rtStart(CLK := I_Start);
+rtReset(CLK := I_Reset);
+
+// 1. Modes
+IF NOT I_EStopOK AND iAlarm = AL_NONE THEN
+    iAlarm := AL_ESTOP;
+END_IF
+IF iAlarm &lt;&gt; AL_NONE THEN
+    iMode := MODE_ALARM;
+    IF rtReset.Q AND I_EStopOK THEN
+        iAlarm := AL_NONE;
+        iMode  := MODE_STOPPED;
+    END_IF
+ELSIF I_Stop THEN
+    IF iMode = MODE_RUNNING THEN
+        iMode := MODE_STOPPING;
+    END_IF
+ELSIF rtStart.Q THEN
+    IF xBatchDone THEN
+        xBatchDone   := FALSE;
+        iPalletsDone := 0;
+    END_IF
+    iMode := MODE_RUNNING;
+END_IF
+xEnable := iMode = MODE_RUNNING OR iMode = MODE_STOPPING;
+
+// 2. The recipe is taken over only for a new pallet
+IF fbPallet.iRow = 1 AND fbPallet.iLayer = 1 AND fbPallet.iState = PS_INDEX THEN
+    iRows   := LIMIT(1, iSetRows, MAX_ROWS);
+    iLayers := LIMIT(1, iSetLayers, MAX_LAYERS);
+END_IF
+iBatch := MAX(0, iSetBatch);
+
+// 3. Stations. No row is picked ahead once the last pallet of the batch is full
+xLastPallet := iBatch &gt; 0 AND iPalletsDone + 1 &gt;= iBatch
+               AND (fbPallet.iState = PS_EJECT OR fbPallet.iState = PS_LEAVE);
+fbGantry(xEnable      := xEnable,
+         xStart       := iMode = MODE_RUNNING AND fbInfeed.xRowReady AND NOT xLastPallet,
+         xPalletReady := fbPallet.xReady);
+fbInfeed(xEnable := xEnable, xRowTaken := fbGantry.xRowTaken);
+fbPallet(xEnable    := xEnable,
+         xClear     := S_LiftUp OR S_GantryPick,
+         xRowPlaced := fbGantry.xRowPlaced,
+         iRows      := iRows,
+         iLayers    := iLayers);
+
+// 4. Counters and end of batch
+IF fbGantry.xRowPlaced THEN
+    iRowsPlaced := iRowsPlaced + 1;
+END_IF
+IF fbPallet.xPalletDone THEN
+    iPalletsDone := iPalletsDone + 1;
+    IF iBatch &gt; 0 AND iPalletsDone &gt;= iBatch THEN
+        xBatchDone := TRUE;
+        iMode      := MODE_STOPPING;
+    END_IF
+END_IF
+IF iMode = MODE_STOPPING AND fbGantry.iStep = GS_IDLE AND fbPallet.iState = PS_READY THEN
+    iMode := MODE_STOPPED;
+END_IF
+
+// 5. Alarms: the first one stops the machine in the same scan
+IF fbGantry.iAlarm &lt;&gt; AL_NONE THEN
+    iAlarm := fbGantry.iAlarm;
+ELSIF fbPallet.iAlarm &lt;&gt; AL_NONE THEN
+    iAlarm := fbPallet.iAlarm;
+END_IF
+IF iAlarm &lt;&gt; AL_NONE THEN
+    iMode := MODE_ALARM;
+END_IF
+xEnable := iMode = MODE_RUNNING OR iMode = MODE_STOPPING;
+
+// 6. Outputs. The lift must be up before the gantry moves sideways
+Q_Belt      := fbInfeed.xBelt AND xEnable;
+Q_Clamp     := fbInfeed.xClamp;
+Q_ToPlace   := fbGantry.xToPlace AND S_LiftUp AND xEnable;
+Q_ToPick    := fbGantry.xToPick AND S_LiftUp AND xEnable;
+Q_LiftDown  := fbGantry.xDown AND xEnable;
+Q_LiftUp    := fbGantry.xUp AND xEnable;
+Q_Vacuum    := fbGantry.xVacuum;            // kept in an alarm: never drop a row
+Q_BlowOff   := fbGantry.xBlowOff AND xEnable;
+Q_PalletFwd := fbPallet.xFwd AND xEnable;
+Q_PalletRev := fbPallet.xRev AND xEnable;
+Q_Stopper   := fbPallet.axStopper;
+
+// 7. Signal lamps
+tonLampOn(IN := NOT tonLampOff.Q, PT := T#500MS);
+tonLampOff(IN := tonLampOn.Q, PT := T#500MS);
+Q_LampRun   := xEnable;
+Q_LampAlarm := iMode = MODE_ALARM AND NOT tonLampOn.Q;
+Q_LampDone  := xBatchDone;
+</xhtml>
+                </ST>
+              </body>
+              <addData>
+                <data name="http://www.3s-software.com/plcopenxml/interfaceasplaintext" handleUnknown="implementation">
+                  <InterfaceAsPlainText>
+                    <xhtml xmlns="http://www.w3.org/1999/xhtml">(* Machine control: modes, alarms, recipe and the handshake between the three stations. *)
+PROGRAM PRG_Palletizer
+VAR
+    fbInfeed    : FB_Infeed;
+    fbGantry    : FB_Gantry;
+    fbPallet    : FB_Pallet;
+    rtStart     : R_TRIG;
+    rtReset     : R_TRIG;
+    xEnable     : BOOL;
+    xLastPallet : BOOL;
+    iRows       : INT := 4;
+    iLayers     : INT := 2;
+    iBatch      : INT := 0;
+    tonLampOn   : TON;
+    tonLampOff  : TON;
+END_VAR
+</xhtml>
+                  </InterfaceAsPlainText>
+                </data>
+              </addData>
+            </pou>
+          </data>
+          <data name="http://www.3s-software.com/plcopenxml/pou" handleUnknown="implementation">
+            <pou name="PRG_Plant" pouType="program">
+              <interface>
+                <localVars constant="true">
+                  <variable name="T_STEP">
+                    <type>
+                      <REAL />
+                    </type>
+                    <initialValue>
+                      <simpleValue value="0.02" />
+                    </initialValue>
+                  </variable>
+                  <variable name="BOX_LEN">
+                    <type>
+                      <REAL />
+                    </type>
+                    <initialValue>
+                      <simpleValue value="0.24" />
+                    </initialValue>
+                    <documentation>
+                      <xhtml xmlns="http://www.w3.org/1999/xhtml"> along the belt, five boxes = 1.2 m</xhtml>
+                    </documentation>
+                  </variable>
+                  <variable name="BOX_HEIGHT">
+                    <type>
+                      <REAL />
+                    </type>
+                    <initialValue>
+                      <simpleValue value="0.2" />
+                    </initialValue>
+                  </variable>
+                  <variable name="BELT_TOP">
+                    <type>
+                      <REAL />
+                    </type>
+                    <initialValue>
+                      <simpleValue value="0.6" />
+                    </initialValue>
+                  </variable>
+                  <variable name="PALLET_TOP">
+                    <type>
+                      <REAL />
+                    </type>
+                    <initialValue>
+                      <simpleValue value="0.5" />
+                    </initialValue>
+                  </variable>
+                  <variable name="X_PLACE">
+                    <type>
+                      <REAL />
+                    </type>
+                    <initialValue>
+                      <simpleValue value="1.9" />
+                    </initialValue>
+                  </variable>
+                  <variable name="Z_UP">
+                    <type>
+                      <REAL />
+                    </type>
+                    <initialValue>
+                      <simpleValue value="1.45" />
+                    </initialValue>
+                  </variable>
+                  <variable name="Z_MIN">
+                    <type>
+                      <REAL />
+                    </type>
+                    <initialValue>
+                      <simpleValue value="0.55" />
+                    </initialValue>
+                  </variable>
+                  <variable name="ACC">
+                    <type>
+                      <REAL />
+                    </type>
+                    <initialValue>
+                      <simpleValue value="2.5" />
+                    </initialValue>
+                  </variable>
+                </localVars>
+                <localVars>
+                  <variable name="arBox">
+                    <type>
+                      <array>
+                        <dimension lower="1" upper="14" />
+                        <baseType>
+                          <REAL />
+                        </baseType>
+                      </array>
+                    </type>
+                    <documentation>
+                      <xhtml xmlns="http://www.w3.org/1999/xhtml"> distance of the box front to the end stop</xhtml>
+                    </documentation>
+                  </variable>
+                  <variable name="iBoxes">
+                    <type>
+                      <INT />
+                    </type>
+                    <initialValue>
+                      <simpleValue value="0" />
+                    </initialValue>
+                  </variable>
+                  <variable name="rFeedTime">
+                    <type>
+                      <REAL />
+                    </type>
+                    <initialValue>
+                      <simpleValue value="0.0" />
+                    </initialValue>
+                  </variable>
+                  <variable name="rX">
+                    <type>
+                      <REAL />
+                    </type>
+                    <initialValue>
+                      <simpleValue value="0.6" />
+                    </initialValue>
+                    <documentation>
+                      <xhtml xmlns="http://www.w3.org/1999/xhtml"> starts away from home on purpose</xhtml>
+                    </documentation>
+                  </variable>
+                  <variable name="rVx">
+                    <type>
+                      <REAL />
+                    </type>
+                  </variable>
+                  <variable name="rZ">
+                    <type>
+                      <REAL />
+                    </type>
+                    <initialValue>
+                      <simpleValue value="1.2" />
+                    </initialValue>
+                    <documentation>
+                      <xhtml xmlns="http://www.w3.org/1999/xhtml"> height of the suction cups</xhtml>
+                    </documentation>
+                  </variable>
+                  <variable name="rVz">
+                    <type>
+                      <REAL />
+                    </type>
+                  </variable>
+                  <variable name="rVacuum">
+                    <type>
+                      <REAL />
+                    </type>
+                    <documentation>
+                      <xhtml xmlns="http://www.w3.org/1999/xhtml"> 0..1</xhtml>
+                    </documentation>
+                  </variable>
+                  <variable name="xCarry">
+                    <type>
+                      <BOOL />
+                    </type>
+                  </variable>
+                  <variable name="iDropped">
+                    <type>
+                      <INT />
+                    </type>
+                    <documentation>
+                      <xhtml xmlns="http://www.w3.org/1999/xhtml"> rows lost</xhtml>
+                    </documentation>
+                  </variable>
+                  <variable name="xPallet">
+                    <type>
+                      <BOOL />
+                    </type>
+                  </variable>
+                  <variable name="rPallet">
+                    <type>
+                      <REAL />
+                    </type>
+                    <initialValue>
+                      <simpleValue value="-3.2" />
+                    </initialValue>
+                    <documentation>
+                      <xhtml xmlns="http://www.w3.org/1999/xhtml"> pallet centre, 0 = below the place position</xhtml>
+                    </documentation>
+                  </variable>
+                  <variable name="aiStack">
+                    <type>
+                      <array>
+                        <dimension lower="1" upper="4" />
+                        <baseType>
+                          <INT />
+                        </baseType>
+                      </array>
+                    </type>
+                    <documentation>
+                      <xhtml xmlns="http://www.w3.org/1999/xhtml"> boxes on top of each other in every row</xhtml>
+                    </documentation>
+                  </variable>
+                  <variable name="iSlot">
+                    <type>
+                      <INT />
+                    </type>
+                    <initialValue>
+                      <simpleValue value="1" />
+                    </initialValue>
+                    <documentation>
+                      <xhtml xmlns="http://www.w3.org/1999/xhtml"> pallet row below the gripper</xhtml>
+                    </documentation>
+                  </variable>
+                  <variable name="arStop">
+                    <type>
+                      <array>
+                        <dimension lower="1" upper="4" />
+                        <baseType>
+                          <REAL />
+                        </baseType>
+                      </array>
+                    </type>
+                    <initialValue>
+                      <arrayValue>
+                        <value>
+                          <simpleValue value="-0.3" />
+                        </value>
+                        <value>
+                          <simpleValue value="-0.1" />
+                        </value>
+                        <value>
+                          <simpleValue value="0.1" />
+                        </value>
+                        <value>
+                          <simpleValue value="0.3" />
+                        </value>
+                      </arrayValue>
+                    </initialValue>
+                  </variable>
+                  <variable name="rFloor">
+                    <type>
+                      <REAL />
+                    </type>
+                  </variable>
+                  <variable name="rTarget">
+                    <type>
+                      <REAL />
+                    </type>
+                  </variable>
+                  <variable name="rNew">
+                    <type>
+                      <REAL />
+                    </type>
+                  </variable>
+                  <variable name="rLimit">
+                    <type>
+                      <REAL />
+                    </type>
+                  </variable>
+                  <variable name="xRowOnBelt">
+                    <type>
+                      <BOOL />
+                    </type>
+                  </variable>
+                  <variable name="i">
+                    <type>
+                      <INT />
+                    </type>
+                  </variable>
+                </localVars>
+                <documentation>
+                  <xhtml xmlns="http://www.w3.org/1999/xhtml"> Plant model for simulation: belt, gantry, vacuum, pallet. Fixed step of 20 ms, units m and s. </xhtml>
+                </documentation>
+              </interface>
+              <body>
+                <ST>
+                  <xhtml xmlns="http://www.w3.org/1999/xhtml">// 1. Infeed belt. New boxes arrive every 0.9 s
+rFeedTime := rFeedTime + T_STEP;
+IF rFeedTime &gt;= 0.9 AND NOT xFltNoBoxes AND iBoxes &lt; 13 AND Q_Belt THEN
+    IF iBoxes = 0 THEN
+        rLimit := 0.0;
+    ELSE
+        rLimit := arBox[iBoxes] + BOX_LEN;
+    END_IF
+    IF rLimit &lt;= 2.9 THEN
+        iBoxes := iBoxes + 1;
+        arBox[iBoxes] := 2.9;
+        rFeedTime := 0.0;
+    END_IF
+END_IF
+IF Q_Belt THEN
+    rLimit := 0.0;
+    FOR i := 1 TO iBoxes DO
+        IF NOT (Q_Clamp AND i &gt; BOXES_PER_ROW) THEN
+            arBox[i] := MAX(rLimit, arBox[i] - 0.4 * T_STEP);
+        END_IF
+        rLimit := arBox[i] + BOX_LEN;
+    END_FOR
+END_IF
+B_RowFront := FALSE;
+B_RowRear  := FALSE;
+FOR i := 1 TO iBoxes DO
+    IF arBox[i] &lt; 0.005 THEN
+        B_RowFront := TRUE;
+    END_IF
+    IF arBox[i] &lt;= 1.08 AND arBox[i] + BOX_LEN &gt;= 1.08 THEN
+        B_RowRear := TRUE;
+    END_IF
+END_FOR
+xRowOnBelt := FALSE;
+IF iBoxes &gt;= BOXES_PER_ROW THEN
+    xRowOnBelt := arBox[BOXES_PER_ROW] &lt; 0.97;
+END_IF
+
+// 2. Horizontal axis with end cushioning
+rTarget := 0.0;
+IF Q_ToPlace AND NOT xFltGantry THEN
+    rTarget := MIN(1.0, SQRT(2.0 * ACC * MAX(0.0, X_PLACE - rX)) + 0.03);
+ELSIF Q_ToPick AND NOT xFltGantry THEN
+    rTarget := -MIN(1.0, SQRT(2.0 * ACC * MAX(0.0, rX)) + 0.03);
+END_IF
+rVx := rVx + LIMIT(-2.0 * ACC * T_STEP, rTarget - rVx, 2.0 * ACC * T_STEP);
+rX  := LIMIT(0.0, rX + rVx * T_STEP, X_PLACE);
+IF xExtAxes THEN
+    rX  := LIMIT(0.0, rExtX, X_PLACE);
+    rVx := 0.0;
+END_IF
+S_GantryPick  := rX &lt;= 0.002;
+S_GantryPlace := rX &gt;= X_PLACE - 0.002;
+
+// 3. Pallet row below the gripper and height of the surface below the cups
+iSlot := 0;
+FOR i := 1 TO 4 DO
+    IF xPallet AND ABS(rPallet - arStop[i]) &lt; 0.02 THEN
+        iSlot := i;
+    END_IF
+END_FOR
+rFloor := 0.0;
+IF rX &lt; 0.1 AND xRowOnBelt AND NOT xCarry THEN
+    rFloor := BELT_TOP + BOX_HEIGHT;
+ELSIF rX &gt; X_PLACE - 0.1 AND iSlot &gt; 0 THEN
+    rFloor := PALLET_TOP + INT_TO_REAL(aiStack[MAX(1, iSlot)]) * BOX_HEIGHT;
+    IF xCarry THEN
+        rFloor := rFloor + BOX_HEIGHT;
+    END_IF
+END_IF
+
+// 4. Lift
+rTarget := 0.0;
+IF Q_LiftDown AND NOT xFltLift THEN
+    rTarget := -0.6;
+ELSIF Q_LiftUp AND NOT xFltLift THEN
+    rTarget := 0.6;
+END_IF
+rVz := rVz + LIMIT(-2.0 * ACC * T_STEP, rTarget - rVz, 2.0 * ACC * T_STEP);
+rNew := rZ + rVz * T_STEP;
+IF xExtAxes THEN
+    rNew := rExtZ;
+    rVz  := 0.0;
+END_IF
+rZ  := LIMIT(MAX(Z_MIN, rFloor), rNew, Z_UP);
+S_LiftUp  := rZ &gt;= Z_UP - 0.002;
+S_Contact := rFloor &gt; 0.0 AND rZ &lt;= rFloor + 0.002;
+
+// 5. Vacuum
+IF Q_Vacuum THEN
+    rTarget := 0.3;
+    IF (S_Contact OR xCarry) AND NOT xFltLeak AND (xExtVacuum OR NOT xExtAxes) THEN
+        rTarget := 1.0;
+    END_IF
+    rVacuum := rVacuum + (rTarget - rVacuum) * T_STEP / 0.15;
+ELSIF Q_BlowOff THEN
+    rVacuum := rVacuum - rVacuum * T_STEP / 0.08;
+ELSE
+    rVacuum := rVacuum - rVacuum * T_STEP / 0.3;
+END_IF
+S_Vacuum := rVacuum &gt; 0.7;
+
+IF NOT xCarry AND S_Vacuum AND S_Contact AND rX &lt; 0.1 AND xRowOnBelt THEN
+    // The row leaves the belt
+    xCarry := TRUE;
+    FOR i := 1 TO iBoxes - BOXES_PER_ROW DO
+        arBox[i] := arBox[i + BOXES_PER_ROW];
+    END_FOR
+    iBoxes := iBoxes - BOXES_PER_ROW;
+ELSIF xCarry AND rVacuum &lt; 0.5 THEN
+    xCarry := FALSE;
+    IF S_Contact AND iSlot &gt; 0 THEN
+        aiStack[MAX(1, iSlot)] := aiStack[MAX(1, iSlot)] + 1;
+    ELSE
+        iDropped := iDropped + 1;
+    END_IF
+END_IF
+
+// 6. Pallet conveyor
+IF NOT xPallet AND NOT xFltNoPallet THEN
+    xPallet := TRUE;
+    rPallet := -3.2;                      // empty pallets arrive below the infeed belt
+    FOR i := 1 TO 4 DO
+        aiStack[i] := 0;
+    END_FOR
+END_IF
+IF xPallet AND NOT xFltPallet THEN
+    IF Q_PalletFwd THEN
+        rNew := rPallet + 0.5 * T_STEP;
+        FOR i := 1 TO 4 DO
+            IF Q_Stopper[i] AND rPallet &lt;= arStop[i] + 0.0001 AND rNew &gt; arStop[i] THEN
+                rNew := arStop[i];
+            END_IF
+        END_FOR
+        rPallet := rNew;
+    ELSIF Q_PalletRev THEN
+        rPallet := MAX(-3.2, rPallet - 0.5 * T_STEP);
+    END_IF
+    IF rPallet &gt; 2.4 THEN
+        xPallet := FALSE;
+    END_IF
+END_IF
+S_PalletHome := xPallet AND ABS(rPallet + 0.6) &lt; 0.015;
+S_PalletExit := xPallet AND rPallet &gt;= 1.4 AND rPallet &lt;= 2.2;
+FOR i := 1 TO 4 DO
+    S_PalletStop[i] := xPallet AND Q_Stopper[i] AND ABS(rPallet - arStop[i]) &lt; 0.002;
+END_FOR
+</xhtml>
+                </ST>
+              </body>
+              <addData>
+                <data name="http://www.3s-software.com/plcopenxml/interfaceasplaintext" handleUnknown="implementation">
+                  <InterfaceAsPlainText>
+                    <xhtml xmlns="http://www.w3.org/1999/xhtml">(* Plant model for simulation: belt, gantry, vacuum, pallet. Fixed step of 20 ms, units m and s. *)
+PROGRAM PRG_Plant
+VAR CONSTANT
+    T_STEP     : REAL := 0.02;
+    BOX_LEN    : REAL := 0.24;    // along the belt, five boxes = 1.2 m
+    BOX_HEIGHT : REAL := 0.2;
+    BELT_TOP   : REAL := 0.6;
+    PALLET_TOP : REAL := 0.5;
+    X_PLACE    : REAL := 1.9;
+    Z_UP       : REAL := 1.45;
+    Z_MIN      : REAL := 0.55;
+    ACC        : REAL := 2.5;
+END_VAR
+VAR
+    arBox      : ARRAY[1..14] OF REAL;    // distance of the box front to the end stop
+    iBoxes     : INT := 0;
+    rFeedTime  : REAL := 0.0;
+    rX         : REAL := 0.6;             // starts away from home on purpose
+    rVx        : REAL;
+    rZ         : REAL := 1.2;             // height of the suction cups
+    rVz        : REAL;
+    rVacuum    : REAL;                    // 0..1
+    xCarry     : BOOL;
+    iDropped   : INT;                     // rows lost
+    xPallet    : BOOL;
+    rPallet    : REAL := -3.2;            // pallet centre, 0 = below the place position
+    aiStack    : ARRAY[1..4] OF INT;      // boxes on top of each other in every row
+    iSlot      : INT := 1;                // pallet row below the gripper
+    arStop     : ARRAY[1..4] OF REAL := [-0.3, -0.1, 0.1, 0.3];
+    rFloor     : REAL;
+    rTarget    : REAL;
+    rNew       : REAL;
+    rLimit     : REAL;
+    xRowOnBelt : BOOL;
+    i          : INT;
+END_VAR
+</xhtml>
+                  </InterfaceAsPlainText>
+                </data>
+              </addData>
+            </pou>
+          </data>
+          <data name="http://www.3s-software.com/plcopenxml/pou" handleUnknown="implementation">
+            <pou name="PRG_FluidSIM" pouType="program">
+              <interface>
+                <localVars>
+                  <variable name="xWasConnected">
+                    <type>
+                      <BOOL />
+                    </type>
+                  </variable>
+                </localVars>
+                <documentation>
+                  <xhtml xmlns="http://www.w3.org/1999/xhtml"> Runs before PLC_PRG. With FluidSIM connected, the push buttons, the two pneumatic axes and the
+   vacuum come from the circuit. Belt, boxes and pallet stay in PRG_Plant. </xhtml>
+                </documentation>
+              </interface>
+              <body>
+                <ST>
+                  <xhtml xmlns="http://www.w3.org/1999/xhtml">xExtAxes := bFromFluid2.7;
+IF xExtAxes THEN
+    tStepLimit := T#15S;                     // the OPC link can stop for a few seconds
+    I_Start    := bFromFluid1.0;
+    I_Stop     := bFromFluid1.1;
+    I_Reset    := bFromFluid1.2;
+    I_EStopOK  := bFromFluid1.3;             // normally closed contact
+
+    // Horizontal axis: 1S1 at the belt, 1S2 at the pallet
+    IF bFromFluid1.4 THEN
+        rExtX := 0.0;
+    ELSIF bFromFluid1.5 THEN
+        rExtX := 1.9;
+    ELSE
+        rExtX := 0.95;
+    END_IF
+
+    // Lift: 2S1 up, 2S2..2S5 are the heights at which the cups can meet a load
+    IF bFromFluid1.6 THEN
+        rExtZ := 1.45;
+    ELSIF bFromFluid2.3 THEN
+        rExtZ := 0.7;                        // 2S5, first layer
+    ELSIF bFromFluid2.2 THEN
+        rExtZ := 0.8;                        // 2S4, belt
+    ELSIF bFromFluid2.1 THEN
+        rExtZ := 0.9;                        // 2S3, second layer
+    ELSIF bFromFluid2.0 THEN
+        rExtZ := 1.1;                        // 2S2, third layer
+    ELSE
+        rExtZ := 1.3;
+    END_IF
+    xExtVacuum := bFromFluid1.7;             // 3S1
+ELSIF xWasConnected THEN
+    I_Start   := FALSE;
+    I_Stop    := FALSE;
+    I_Reset   := FALSE;
+    I_EStopOK := TRUE;
+    tStepLimit := T#6S;
+END_IF
+xWasConnected := xExtAxes;
+
+bToFluid1.0 := Q_ToPlace;
+bToFluid1.1 := Q_ToPick;
+bToFluid1.2 := Q_LiftDown;
+bToFluid1.3 := Q_LiftUp;
+bToFluid1.4 := Q_Vacuum;
+bToFluid1.5 := Q_Clamp;
+bToFluid1.6 := Q_Belt;
+bToFluid1.7 := Q_PalletFwd;
+bToFluid2.0 := Q_PalletRev;
+bToFluid2.1 := Q_Stopper[1];
+bToFluid2.2 := Q_Stopper[2];
+bToFluid2.3 := Q_Stopper[3];
+bToFluid2.4 := Q_Stopper[4];
+bToFluid2.5 := Q_LampRun;
+bToFluid2.6 := Q_LampAlarm;
+bToFluid2.7 := Q_LampDone;
+</xhtml>
+                </ST>
+              </body>
+              <addData>
+                <data name="http://www.3s-software.com/plcopenxml/interfaceasplaintext" handleUnknown="implementation">
+                  <InterfaceAsPlainText>
+                    <xhtml xmlns="http://www.w3.org/1999/xhtml">(* Runs before PLC_PRG. With FluidSIM connected, the push buttons, the two pneumatic axes and the
+   vacuum come from the circuit. Belt, boxes and pallet stay in PRG_Plant. *)
+PROGRAM PRG_FluidSIM
+VAR
+    xWasConnected : BOOL;
+END_VAR
+</xhtml>
+                  </InterfaceAsPlainText>
+                </data>
+              </addData>
+            </pou>
+          </data>
+          <data name="http://www.3s-software.com/plcopenxml/libraries" handleUnknown="implementation">
+            <Libraries>
+              <Library Name="#IoStandard" Namespace="IoStandard" HideWhenReferencedAsDependency="false" PublishSymbolsInContainer="false" SystemLibrary="true" LinkAllContent="true" DefaultResolution="IoStandard, 3.5.10.0 (System)" />
+              <Library Name="#3SLicense" Namespace="_3S_LICENSE" HideWhenReferencedAsDependency="false" PublishSymbolsInContainer="false" SystemLibrary="true" LinkAllContent="false" DefaultResolution="3SLicense, 0.0.0.0 (3S - Smart Software Solutions GmbH)" ResolverGuid="97c3b452-d9fa-4ac2-9d0c-3d420aa6d95b" />
+              <Library Name="#BreakpointLogging" Namespace="BPLog" HideWhenReferencedAsDependency="false" PublishSymbolsInContainer="false" SystemLibrary="true" LinkAllContent="false" DefaultResolution="Breakpoint Logging Functions, 3.5.5.0 (3S - Smart Software Solutions GmbH)" />
+              <Library Name="#Standard" Namespace="Standard" HideWhenReferencedAsDependency="false" PublishSymbolsInContainer="false" SystemLibrary="false" LinkAllContent="false" DefaultResolution="Standard, * (System)" />
+              <Library Name="#IecVarAccess" Namespace="IecVarAccessLibrary" HideWhenReferencedAsDependency="false" PublishSymbolsInContainer="false" SystemLibrary="true" LinkAllContent="false" DefaultResolution="IecVarAccess, 3.3.1.20 (System)" />
+              <addData />
+            </Libraries>
+          </data>
+        </addData>
+      </resource>
+    </data>
+  </addData>
+</project>

@@ -1,0 +1,7 @@
+node_modules/
+# CODESYS user and build files
+*.opt
+*.~u
+*.bootinfo*
+*.compileinfo
+*.precompilecache
